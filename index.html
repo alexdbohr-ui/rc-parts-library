@@ -70,6 +70,19 @@
       </div>
       <input id="q" type="search" placeholder="Search parts" aria-label="Search parts" autocomplete="off">
     </div>
+    <div class="scroller tools" id="tools" role="group" aria-label="Print time, sorting and saved parts">
+      <select id="timeSel" aria-label="Print time"></select>
+      <select id="sortSel" aria-label="Sort parts">
+        <option value="fit">Best fit first</option>
+        <option value="quick">Quickest print first</option>
+        <option value="light">Least filament first</option>
+        <option value="new">Newest first</option>
+      </select>
+      <button type="button" id="oneColor" data-act="one-color" aria-pressed="false">One color only</button>
+      <button type="button" id="savedOnly" data-act="saved-only" aria-pressed="false">Saved<b id="n-saved">0</b></button>
+      <button type="button" id="clearF" data-act="clear-filters" hidden>Clear filters</button>
+    </div>
+    <p class="hint" id="listSum" hidden></p>
   </section>
 
   <section class="grid tiles" id="grid" aria-live="polite"></section>

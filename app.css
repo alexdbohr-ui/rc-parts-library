@@ -249,3 +249,14 @@ h2{font-size:1.7rem;text-transform:none;letter-spacing:.01em;color:var(--ink)}
 .swatch-bg i{background-size:cover;background-position:center}
 .lineacts{padding-top:8px}
 .lineacts .btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+
+/* print time, sorting and saved parts */
+.scroller.tools{align-items:center}
+.scroller select{flex:none;font:inherit;font-weight:500;color:inherit;border:1px solid var(--line);background-color:var(--surface);border-radius:999px;padding:8px 30px 8px 14px;min-height:40px;cursor:pointer;-webkit-appearance:none;appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.scroller select.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.scroller #clearF{border-style:dashed;color:var(--muted)}
+#listSum{margin:2px 0 0}
+.tile-top .tbadge{position:absolute;right:8px;bottom:8px;font-size:.74rem;font-weight:600;font-variant-numeric:tabular-nums;padding:3px 8px;border-radius:999px;background:rgba(20,24,31,.78);color:#fff}
+.tile-top .tsaved{position:absolute;right:8px;top:8px;font-size:.7rem;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink)}
+.actions .btn[data-act="save-part"][aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
