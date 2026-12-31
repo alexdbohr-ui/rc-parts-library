@@ -44,7 +44,7 @@ function shapeOf(M) {   // every number the drawing needs, and whether they are 
   const B = (M.base && TRUCKS[M.base]) || M, ms = (M.mine && M.mine.measurements) || {};
   const style = PROFILE[B.style] ? B.style : (B.group === 'basher' ? 'monster' : 'pickup'), t = TYP[style], P = PROFILE[style];
   const k = 10 / (B.scale || M.scale || 10), num = (...v) => { for (const x of v) if (+x > 0) return +x; return 0; };
-  const wb = num(ms.wheelbase, B.wheelbase), tire = num(ms.tire, B.tire), own = !!(wb && tire);
+  const wb = num(ms.wheelbase, B.wheelbase), tire = num(ms.tire, B.tire), own = !!wb;   // a wheelbase on file is enough to call the size this model's own
   const wheelbase = wb || Math.round(t.wheelbase * k), r = wheelbase / t.wheelbase;
   let hash = 0; for (const ch of String(B.name || M.name || style)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   const o = {style, typical: !own, wheelbase, tire: tire || Math.round(t.tire * r),

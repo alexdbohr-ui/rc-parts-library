@@ -205,7 +205,7 @@ function drawProfile() {
   }
   const measured = B.specs || B.generic;
   $('profName').textContent = M.name;
-  $('profTag').textContent = M.mine ? 'Your truck' : (B.tag || (B.generic ? 'Class profile: published specs, not measured' : (B.wheelbase && B.tire ? 'Published sizes, not measured' : 'No profile yet')));
+  $('profTag').textContent = M.mine ? 'Your truck' : (B.tag || (B.generic ? 'Class profile: published specs, not measured' : (B.wheelbase ? 'Published sizes, not measured' : 'No profile yet')));
   $('profSpecs').innerHTML = rows.map(r => '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>').join('');
   $('profNote').textContent = B.note || (measured ? '' : 'Nobody has measured this one yet. Add it to your garage with photos and a few measurements, and it becomes the first profile. Until then, fit is judged by size class.');
   const sn = typeof shapeNote === 'function' ? shapeNote(M) : '';
