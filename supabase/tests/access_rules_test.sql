@@ -1,5 +1,6 @@
--- Access-rules test for the RC parts library. Everything it creates is rolled back;
--- only the pass/fail lines are kept, in private.t_res.
+-- Access-rules test for the RC parts library. Paste the whole file into the Supabase SQL editor and run it.
+-- Everything the test creates is rolled back (a real owner, if one exists, is set aside only inside the rolled-back part).
+-- The pass/fail lines are kept in private.t_res. At the end it deletes the three throwaway test accounts and a scratch table.
 create table if not exists private.t_res (n int, actor text, sql text, expect text, got text, pass boolean);
 truncate private.t_res;
 do $do$
@@ -12,7 +13,7 @@ begin
   select id into strict o from auth.users where email = 'rcpl-test-other@example.com';
   select id into strict w from auth.users where email = 'rcpl-test-owner@example.com';
   tests := $j$[
-  ["pg","q","select count(*) from public.profiles where is_owner","0"],
+  ["pg","x","update public.profiles set is_owner=false where is_owner","*"],
   ["pg","q","select count(*) from public.profiles where status <> 'pending' and id in ('{M}','{O}','{W}')","0"],
   ["pg","x","insert into public.catalog_items(id,kind,visibility,data) values ('rcpl-test-public','part','public','{}')","1"],
   ["pg","x","insert into public.filaments(id,name) values ('{F1}','Test black')","1"],
@@ -156,7 +157,9 @@ begin
       execute 'reset role';
       res := res || jsonb_build_array(jsonb_build_object('n', i, 'actor', actor, 'sql', left(t->>2, 120),
         'expect', t->>3, 'got', coalesce(got, 'null'),
-        'pass', case when t->>3 = 'err' then coalesce(got, '') like 'err:%' else coalesce(got, '') = t->>3 end));
+        'pass', case when t->>3 = 'err' then coalesce(got, '') like 'err:%'
+                     when t->>3 = '*' then coalesce(got, '') not like 'err:%'
+                     else coalesce(got, '') = t->>3 end));
     end loop;
     raise exception 'rcpl_rollback';
   exception when others then
@@ -169,6 +172,8 @@ begin
     select (e->>'n')::int, e->>'actor', e->>'sql', e->>'expect', e->>'got', (e->>'pass')::boolean
     from jsonb_array_elements(res) e;
 end $do$;
+delete from auth.users where email in ('rcpl-test-member@example.com','rcpl-test-other@example.com','rcpl-test-owner@example.com');
+drop table if exists private.t_calls;
 select (select count(*) from private.t_res) as total,
        (select count(*) from private.t_res where pass) as passed,
        (select coalesce(jsonb_agg(to_jsonb(r) order by r.n), '[]'::jsonb) from private.t_res r where not r.pass) as failed;
