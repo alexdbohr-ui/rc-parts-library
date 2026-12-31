@@ -111,7 +111,7 @@ def run():
             check('add-truck step asks for no measurements', pg.locator('#view-garage form[data-form="truck"] input[type=number]').count() == 0 and pg.locator('.stepbar li').count() == 3)
             pg.click('form[data-form="truck"] button.primary'); pg.wait_for_selector('#view-garage .item'); pg.wait_for_timeout(500)
             check('truck card shows four photo slots with example drawings', pg.locator('#view-garage .slot').count() == 4 and pg.locator('#view-garage .slot svg').count() == 4)
-            check('garage line-up draws the truck', pg.locator('#lineHolder canvas').count() == 1 and pg.locator('.linepick .chip').count() == 1); shot('n11b-garage')
+            check('garage line-up draws the truck', pg.locator('#lineHolder canvas').count() == 1 and pg.locator('.linepick .chip').count() == 1); pg.click('.bgpick [data-bg="desert"]'); pg.wait_for_timeout(300); check('garage backdrop can be changed and is remembered', pg.get_attribute('#lineHolder', 'data-bg') == 'desert' and pg.evaluate("localStorage.getItem('rcpl-garage-bg')") == 'desert' and 'garage' in pg.inner_text('#view-garage h2')); shot('n11b-garage')
             pg.click('[data-act="edit-truck"]'); pg.wait_for_selector('#dlg .keym')
             check('measurement sheet leads with five diagrams', pg.locator('#dlg .keym').count() == 5 and pg.locator('#dlg .keym svg').count() == 5); shot('n11c-measure')
             pg.fill('#dlg input[name=m_wheelbase]', '313'); pg.fill('#dlg input[name=m_tire]', '120'); pg.fill('#dlg input[name=m_bumper_post]', '44')
@@ -153,7 +153,7 @@ def run():
             check('body sheet explains the match, the mounts and the plate', '292 mm wheelbase matches' in w and 'adapter plate' in w and 'prints in sections' in w and pg.locator('#dlg [data-act="ws-adapter"]').count() == 1); shot('n14b-body-match')
             pg.click('#dlg [data-act="close-dlg"]'); truck('maxx'); pg.wait_for_timeout(400); pg.fill('#q', 'Test C10'); pg.wait_for_timeout(300)
             check('same body on the Maxx gets a scale percentage', 'print at 121%' in pg.inner_text('#grid .tile')); pg.fill('#q', '')
-            pg.set_viewport_size({'width': 1280, 'height': 860}); pg.goto(BASE + '/'); pg.wait_for_selector('#grid .tile'); truck('f100'); pg.wait_for_timeout(400); shot('n15-desktop-library')
+            pg.set_viewport_size({'width': 1280, 'height': 860}); pg.goto(BASE + '/'); pg.wait_for_selector('#grid .tile'); truck('f100'); pg.wait_for_timeout(500); pg.click('#bodyToggle'); pg.wait_for_timeout(500); check('F100 body lifts off to show the chassis', pg.get_attribute('#bodyToggle', 'aria-pressed') == 'true'); pg.locator('#modelWrap').screenshot(path='/home/claude/shots_new/n15b-chassis.png'); pg.click('#bodyToggle'); pg.wait_for_timeout(400); shot('n15-desktop-library')
             pg.goto(BASE + '/#workshop'); pg.wait_for_selector('#wsOut .ws-stats'); pg.wait_for_timeout(600); shot('n16-desktop-workshop')
             br.close()
     finally:

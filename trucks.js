@@ -150,7 +150,7 @@ function lineFrame() {
   const w = c.clientWidth, h = c.clientHeight; if (!w || !h) return;
   const pr = Math.min(devicePixelRatio || 1, 2);
   if (c.width !== Math.round(w * pr) || c.height !== Math.round(h * pr)) { LINE.renderer.setPixelRatio(pr); LINE.renderer.setSize(w, h, false); LINE.camera.aspect = w / h; LINE.camera.updateProjectionMatrix(); }
-  const R = LINE.span * (w / h < 1.3 ? 2.7 : 1.25) + 240, el = 0.3;
+  const R = LINE.span * (w / h < 1.3 ? 3.1 : 1.25) + 260, el = 0.3;
   LINE.camera.position.set(Math.cos(LINE.az) * Math.cos(el) * R, LINE.h + Math.sin(el) * R, Math.sin(LINE.az) * Math.cos(el) * R);
   LINE.camera.lookAt(0, LINE.h, 0);
   LINE.renderer.render(LINE.scene, LINE.camera);

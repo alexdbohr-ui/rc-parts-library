@@ -222,6 +222,9 @@ const ACT = {
       '<div class="actions"><button class="btn primary">Save report</button><button type="button" class="btn" data-act="close-dlg">Cancel</button></div>' +
       '<p class="hint">Other people see only the part, the truck model, the result and the scale. Your name, notes and photo stay with members.</p></form>');
   },
+  'garage-bg': b => { try { localStorage.setItem('rcpl-garage-bg', b.dataset.bg); } catch (e) {} const h = $('lineHolder'); if (h) h.dataset.bg = b.dataset.bg;
+    document.querySelectorAll('.bgpick [data-bg]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); },
+  'body-toggle': () => { state.bodyOff = !state.bodyOff; view.spin = false; modelShow(); },
   'ws-adapter': b => { closeDlg(); wsPick('adapter'); go('workshop'); window.scrollTo(0, 0); },
   'fetch-thumbs': async b => {
     const todo = PARTS.filter(p => safeUrl(p.url) && !THUMBS[p.url] && !p.img && !PICS[p.id]).slice(0, 80); let got = 0;

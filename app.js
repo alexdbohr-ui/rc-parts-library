@@ -414,6 +414,8 @@ function measList(ms) {
   const rows = MEAS.concat(MEAS2).filter(m => ms && ms[m[0]]);
   return rows.length ? '<dl class="specs">' + rows.map(m => '<dt>' + m[1] + '</dt><dd>' + esc(ms[m[0]]) + ' mm</dd>').join('') + '</dl>' : '';
 }
+const BACKDROPS = [['shop', 'Shop floor'], ['desert', 'Desert'], ['trail', 'Forest trail'], ['track', 'Race track'], ['night', 'Night garage']];
+function garageBg() { let b = ''; try { b = localStorage.getItem('rcpl-garage-bg') || ''; } catch (e) {} return BACKDROPS.some(x => x[0] === b) ? b : 'shop'; }
 const KEY5 = [
   ['wheelbase', 'Wheelbase', 'Center of the front wheel to the center of the rear wheel.'],
   ['tire', 'Tire height', 'Across one tire, top to bottom.'],
@@ -480,8 +482,10 @@ function drawGarage() {
   const v = $('view-garage');
   if (!approved()) { v.innerHTML = gate('Your garage', 'Keep every truck you own here, with photos and measurements. Parts get checked against each one, and custom parts can be fitted to it.'); return; }
   const keys = me.trucks.map(t => 'u:' + t.id).filter(k => TRUCKS[k]);
-  v.innerHTML = '<h2>Your garage</h2>' +
-    (keys.length ? '<div class="lineup" id="lineHolder" aria-label="Your trucks side by side, to scale"></div>' +
+  const mine = ((me.profile && me.profile.display_name) || '').trim().split(/\s+/)[0];
+  v.innerHTML = '<h2>' + (mine ? esc(mine) + (/s$/i.test(mine) ? '\u2019' : '\u2019s') + ' garage' : 'Your garage') + '</h2>' +
+    (keys.length ? '<div class="lineup" id="lineHolder" data-bg="' + garageBg() + '" aria-label="Your trucks side by side, to scale"></div>' +
+      '<div class="bgpick" role="group" aria-label="Garage backdrop"><span>Backdrop</span>' + BACKDROPS.map(b => '<button type="button" class="swatch-bg" data-bg="' + b[0] + '" data-act="garage-bg" aria-pressed="' + (garageBg() === b[0]) + '" title="' + b[1] + '"><i></i>' + b[1] + '</button>').join('') + '</div>' +
       '<div class="linepick">' + me.trucks.map(t => '<button type="button" class="chip" aria-pressed="' + (state.truck === 'u:' + t.id) + '" data-act="use-truck" data-id="u:' + t.id + '">Shop for ' + esc(t.nickname) + '</button>').join('') + '</div>' +
       '<p class="hint">Drag to turn. Trucks are drawn to scale with each other. ' + (keys.some(k => shapeOf(TRUCKS[k]).typical) ? 'Some use typical sizes until their numbers are on file.' : '') + '</p>' : '') +
     (me.trucks.length ? '<div class="list">' + me.trucks.map(t => {
