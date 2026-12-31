@@ -105,6 +105,16 @@ function rebuild() {
 }
 function fitFor(p, t) {
   const M = TRUCKS[t] || {}, self = M.base || t, B = TRUCKS[self] || M, cls = B.fitClass || self;
+  if (p.full && p.wb && typeof shapeOf === 'function') {   // a full body: match it to this truck by wheelbase
+    const o = shapeOf(M), W = o.wheelbase, k = W / p.wb, pct = Math.round(k * 100), est = Math.round(p.wb * k * 1.5);
+    if (k < 0.6 || k > 1.6) return {s: 'no', why: 'Its ' + p.wb + ' mm wheelbase is too far from this truck at ' + W + ' mm to scale sensibly.'};
+    const home = (p.cls === self || p.cls === cls) && (!p.fam || !B.fam || p.fam === B.fam), near = Math.abs(k - 1) <= 0.02;
+    return {s: 'adj', wbMatch: near, why: (near ? 'Its ' + p.wb + ' mm wheelbase matches this truck at ' + W + ' mm, so print it at 100%.' : 'Scale it to ' + pct + '% so its ' + p.wb + ' mm wheelbase matches this truck at ' + W + ' mm.') +
+      (home ? ' It was made for this kind of truck, so the mounts should be close.' : ' The body mounts will need new holes or an adapter plate.') +
+      (p.wbEst ? ' The body\'s wheelbase is assumed from the truck it was made for, so check the listing.' : '') +
+      (o.typical ? ' This truck\'s wheelbase is a typical figure, not its own, so measure it first.' : '') +
+      (est > 256 ? ' At that size it is roughly ' + est + ' mm long, longer than the 256 mm plate, so it prints in sections.' : '')};
+  }
   if (p.fitOn && p.fitOn[self]) return {s: p.fitOn[self][0], why: p.fitOn[self][1]};
   if (p.cls === self || p.cls === cls) {
     if (p.kind === 'accessory' || p.cls === self || !p.fam || !B.fam || p.fam === B.fam) return {s: p.same[0], why: p.same[1]};
@@ -198,7 +208,7 @@ function drawProfile() {
 const art = p => { const img = p.shot || PICS[p.id] || (p.url && THUMBS[p.url]) || p.img || '';
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[p.cat] || ICONS['Scale accessory']) + '</svg>' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : ''); };
 function tile(p, f) {
-  const sub = [p.full ? 'Full body' : '', p.src, p.time, p.plates > 1 ? p.plates + ' plates' : ''].filter(Boolean).join(', ');
+  const sub = [p.full ? (f.why && /Scale it to (\d+)%/.test(f.why) ? 'Full body, print at ' + RegExp.$1 + '%' : (f.wbMatch ? 'Full body, wheelbase matches' : 'Full body')) : '', p.src, p.time, p.plates > 1 ? p.plates + ' plates' : ''].filter(Boolean).join(', ');
   return '<button type="button" class="tile ' + f.s + '" data-act="part-open" data-id="' + esc(p.id) + '"><span class="tile-top">' + art(p) + '<span class="pill ' + f.s + '">' + LABEL[f.s] + '</span></span>' +
     '<span class="tile-t">' + esc(p.title) + '</span><span class="tile-s">' + esc(sub) + '</span></button>';
 }
@@ -223,6 +233,7 @@ function openPart(p) {
     '<p class="src' + (p.checked ? ' ok' : '') + '">' + (p.own ? 'Size measured from the file' : (p.checked ? 'Details read on the source page' : 'From a search listing. Open the page to confirm.')) + '</p>' +
     '<div class="actions">' + (url ? '<a class="btn primary" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Open on ' + esc(p.src) + '</a>' : '<p class="have">File on hand, no public page</p>') +
     (f.s !== 'no' ? '<button type="button" class="btn" data-act="request" data-id="' + esc(p.id) + '">Request a print</button>' : '') +
+    (p.full && f.s !== 'no' ? '<button type="button" class="btn" data-act="ws-adapter">Design a mount adapter</button>' : '') +
     (f.s === 'adj' ? '<button type="button" class="btn" data-act="fit-part" data-scale="' + sc + '">' + (sc ? 'Scale the file to ' + sc + '%' : 'Refit the file') + '</button>' : '') +
     '<button type="button" class="btn" data-act="close-dlg">Close</button></div>' +
     (isOwner() ? '<form data-form="set-pic" data-id="' + esc(p.id) + '" class="setpic">' + field('Picture link (owner only)', '<input name="img" type="url" inputmode="url" placeholder="https://" value="' + esc(PICS[p.id] || '') + '">', 'On the listing, press and hold the main photo, copy the image address, and paste it here. Leave it empty to clear.') + '<button class="btn small">Save picture</button></form>' : ''));
@@ -349,6 +360,8 @@ async function loadMe() {
     else toast('That setup link was already used.', true);
   }
   await Promise.all([loadMine(true), loadShared()]);
+  let saved = null; try { saved = localStorage.getItem('rcpl-truck'); } catch (e) {}
+  if (!saved && me.trucks.length && !String(state.truck).startsWith('u:')) state.truck = 'u:' + me.trucks[me.trucks.length - 1].id;   // first visit: your first truck
   refresh();
 }
 async function loadMine(quiet) {

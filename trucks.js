@@ -83,6 +83,25 @@ function buildStyled(T, o) {   // returns the group and where parts can go on it
     const m3 = new T.Mesh(geo, m); g.add(m3); return m3;
   };
   ext(P.body, BW, paint); ext(P.glass, BW * 1.012, glass);
+  const lamp = mat(0xf4e9c1, {roughness: .3, emissive: 0x3a3524}), tail = mat(0xb3261e, {roughness: .4}), trim = mat(0x14161a, {roughness: .8});
+  const nose = P.body[P.body.length - 2], noseTop = sill + nose[1] * H, noseX = nose[0] * L, lw = Math.max(BW * 0.14, 4), lh = Math.max(H * 0.09, 3);
+  if (o.style !== 'buggy') {
+    box(1.2, (noseTop - sill) * 0.34, BW * 0.5, trim, noseX + 0.4, sill + (noseTop - sill) * 0.62, 0);                       // grille
+    for (const sz of [1, -1]) box(1.6, lh, lw, lamp, noseX + 0.5, sill + (noseTop - sill) * 0.64, sz * BW * 0.37);         // headlights
+    const rear = P.body[1], rearX = P.body[0][0] * L, rearTop = sill + rear[1] * H;
+    for (const sz of [1, -1]) box(1.6, lh * 1.2, lw * 0.6, tail, rearX - 0.5, sill + (rearTop - sill) * 0.7, sz * BW * 0.42);  // tail lights
+  }
+  if (P.deck < 1 && o.style !== 'buggy' && o.style !== 'truggy') {                                                         // open bed
+    const x0 = P.body[0][0] * L, x1 = P.cab[0] * L - L * 0.02, bl = x1 - x0 - L * 0.03;
+    box(bl, 1.5, BW * 0.86, trim, (x0 + x1) / 2, sill + P.deck * H + 0.3, 0);
+  }
+  if (BW >= W * 0.8) for (const sx of [1, -1]) for (const sz of [1, -1]) {                                                  // wheel arch flares where the body covers the tires
+    const arch = new T.Mesh(new T.TorusGeometry(D * 0.56, D * 0.045, 8, 28, Math.PI), trim);
+    arch.position.set(sx * WB / 2, D * 0.5, sz * (BW / 2 + 0.4)); g.add(arch);
+  }
+  for (const sx of [1, -1]) for (const sz of [1, -1]) {                                                                    // tire sidewall ring
+    const ring = new T.Mesh(new T.TorusGeometry(D * 0.39, D * 0.035, 6, 28), rubber); ring.position.set(sx * WB / 2, D / 2, sz * (hz + TW / 2)); g.add(ring);
+  }
   if (P.wing) { box(L * 0.16, H * 0.04, BW * 1.5, paint, -L * 0.42, sill + H * 0.95, 0); for (const sz of [1, -1]) box(L * 0.03, H * 0.5, BW * 0.06, dark, -L * 0.4, sill + H * 0.7, sz * BW * 0.4); }
   const cabX = (P.cab[0] + P.cab[1]) / 2 * L, deckY = sill + P.deck * H, bedX = P.deck < 1 ? (-.5 + P.cab[0]) / 2 * L : cabX;
   return {group: g, anchors: {roof: [cabX, top, 0], bed: [bedX, deckY, 0], grille: [L / 2 + 0.6, sill + H * 0.3, 0], front: [o.len / 2 + 2, railY, 0],
@@ -131,7 +150,7 @@ function lineFrame() {
   const w = c.clientWidth, h = c.clientHeight; if (!w || !h) return;
   const pr = Math.min(devicePixelRatio || 1, 2);
   if (c.width !== Math.round(w * pr) || c.height !== Math.round(h * pr)) { LINE.renderer.setPixelRatio(pr); LINE.renderer.setSize(w, h, false); LINE.camera.aspect = w / h; LINE.camera.updateProjectionMatrix(); }
-  const R = LINE.span * (w / h < 1.3 ? 2.6 : 1.9) + 300, el = 0.32;
+  const R = LINE.span * (w / h < 1.3 ? 2.7 : 1.25) + 240, el = 0.3;
   LINE.camera.position.set(Math.cos(LINE.az) * Math.cos(el) * R, LINE.h + Math.sin(el) * R, Math.sin(LINE.az) * Math.cos(el) * R);
   LINE.camera.lookAt(0, LINE.h, 0);
   LINE.renderer.render(LINE.scene, LINE.camera);

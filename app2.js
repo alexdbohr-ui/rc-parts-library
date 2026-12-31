@@ -211,6 +211,7 @@ const ACT = {
   'sug-all': async b => { b.disabled = true; for (const p of SUGGEST.slice()) { const d = Object.assign({}, p); delete d.pending; delete d.id; await q(sb.from('catalog_items').update({data: d}).eq('id', p.id)); }
     await loadShared(); toast('All added to the library'); refresh(); },
   'sug-no': async b => { await q(sb.from('catalog_items').delete().eq('id', b.dataset.id)); await loadShared(); toast('Removed'); refresh(); },
+  'ws-adapter': b => { closeDlg(); wsPick('adapter'); go('workshop'); window.scrollTo(0, 0); },
   'fetch-thumbs': async b => {
     const todo = PARTS.filter(p => safeUrl(p.url) && !THUMBS[p.url] && !p.img && !PICS[p.id]).slice(0, 80); let got = 0;
     b.disabled = true;
