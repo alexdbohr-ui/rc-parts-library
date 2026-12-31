@@ -102,11 +102,16 @@ function drawInbox() {
   const sec = (title, n, body) => '<section class="list"><div class="sec-h"><h3>' + title + '</h3>' + (n ? '<span class="count">' + n + '</span>' : '') + '</div>' + body + '</section>';
   const pending = I.people.filter(p => p.status === 'pending'), members = I.people.filter(p => p.status !== 'pending');
   const newSubs = I.subs.filter(s => s.status === 'new'), openReqs = I.reqs.filter(r => !['done', 'declined'].includes(r.status));
-  const missing = PARTS.filter(p => safeUrl(p.url) && !THUMBS[p.url]).length;
+  const missing = PARTS.filter(p => safeUrl(p.url) && !THUMBS[p.url] && !p.img && !PICS[p.id]).length;
   v.innerHTML = '<h2>Inbox</h2>' +
     sec('Access requests', pending.length, pending.length ? pending.map(p => '<article class="item"><h4>' + esc(p.display_name) + '</h4><p class="who">' + esc(p.email) + ' · ' + day(p.created_at) + '</p>' +
       (p.note ? '<p class="note">' + esc(p.note) + '</p>' : '') + '<div class="actions"><button type="button" class="btn small primary" data-act="set-member" data-id="' + p.id + '" data-status="approved">Approve</button>' +
       '<button type="button" class="btn small danger" data-act="set-member" data-id="' + p.id + '" data-status="declined">Decline</button></div></article>').join('') : '<p class="lead">Nobody is waiting.</p>') +
+    sec('Suggested parts', SUGGEST.length, '<p class="hint">Found by the weekly search. Nobody else sees these until you approve them.</p>' +
+      (SUGGEST.length ? '<div class="actions"><button type="button" class="btn small" data-act="sug-all">Approve all ' + SUGGEST.length + '</button></div>' + SUGGEST.map(p => '<article class="item sug"><div class="sug-art">' + art(p) + '</div><h4>' + esc(p.title) + '</h4>' +
+        '<p class="who">' + esc([p.src, p.by, p.time, p.full ? 'full body' : ''].filter(Boolean).join(' · ')) + '</p><p class="note">' + esc('For ' + (p.madeFor || 'unknown') + '. ' + ((p.same || [])[1] || '')) + '</p>' +
+        '<div class="actions">' + (safeUrl(p.url) ? '<a class="btn small" href="' + esc(safeUrl(p.url)) + '" target="_blank" rel="noopener noreferrer">Open listing</a>' : '') +
+        '<button type="button" class="btn small primary" data-act="sug-ok" data-id="' + esc(p.id) + '">Approve</button><button type="button" class="btn small danger" data-act="sug-no" data-id="' + esc(p.id) + '">Remove</button></div></article>').join('') : '<p class="lead">Nothing waiting.</p>')) +
     sec('New files and links', newSubs.length, '<p class="hint">To have each link checked for more parts and ideas from the same place, open a Claude chat and say "review the parts library inbox". Notes land on each item here.</p>' +
       (I.subs.length ? I.subs.map(s => subItem(s, true)).join('') : '<p class="lead">Nothing submitted yet.</p>')) +
     sec('Print requests', openReqs.filter(r => r.status === 'requested').length, I.reqs.length ? I.reqs.map(r => reqItem(r, true)).join('') : '<p class="lead">No requests yet.</p>') +
@@ -201,8 +206,13 @@ const ACT = {
   'save-truck': b => saveRow('user_trucks', b, ['profile_status', 'owner_note']),
   'toggle-fil': async b => { const f = me.filaments.find(x => x.id === b.dataset.id); await q(sb.from('filaments').update({in_stock: !f.in_stock}).eq('id', f.id)); await loadMine(); },
   'del-fil': async b => { await q(sb.from('filaments').delete().eq('id', b.dataset.id)); await loadMine(); },
+  'sug-ok': async b => { const p = SUGGEST.find(x => x.id === b.dataset.id); if (!p) return; const d = Object.assign({}, p); delete d.pending; delete d.id;
+    await q(sb.from('catalog_items').update({data: d}).eq('id', p.id)); await loadShared(); toast('Added to the library'); refresh(); },
+  'sug-all': async b => { b.disabled = true; for (const p of SUGGEST.slice()) { const d = Object.assign({}, p); delete d.pending; delete d.id; await q(sb.from('catalog_items').update({data: d}).eq('id', p.id)); }
+    await loadShared(); toast('All added to the library'); refresh(); },
+  'sug-no': async b => { await q(sb.from('catalog_items').delete().eq('id', b.dataset.id)); await loadShared(); toast('Removed'); refresh(); },
   'fetch-thumbs': async b => {
-    const todo = PARTS.filter(p => safeUrl(p.url) && !THUMBS[p.url]).slice(0, 80); let got = 0;
+    const todo = PARTS.filter(p => safeUrl(p.url) && !THUMBS[p.url] && !p.img && !PICS[p.id]).slice(0, 80); let got = 0;
     b.disabled = true;
     for (let i = 0; i < todo.length; i++) {
       b.textContent = 'Fetching ' + (i + 1) + ' of ' + todo.length + '…';
@@ -233,6 +243,13 @@ const FORMS = {
     closeDlg();
     toast(error ? 'Request sent. Sign in to check on it.' : 'Request sent. You can look around while you wait.');
   },
+  'set-pic': async (f, d) => {
+    const img = val(d, 'img'), id = f.dataset.id;
+    if (img && !/^https:\/\//i.test(img)) throw new Error('The picture link has to start with https://');
+    const pics = Object.assign({}, PICS); if (img) pics[id] = img.slice(0, 600); else delete pics[id];
+    await q(sb.from('catalog_items').upsert({id: 'cfg-pictures', kind: 'idea', visibility: 'public', data: {pics}}));
+    await loadShared(); closeDlg(); toast(img ? 'Picture saved' : 'Picture cleared'); refresh();
+  },
   truck: async (f, d) => {
     const id = f.dataset.id || null, slug = val(d, 'model_slug'), ms = {};
     MEAS.concat(MEAS2).forEach(m => { const x = parseFloat(d.get('m_' + m[0])); if (x > 0 && x < 3000) ms[m[0]] = Math.round(x * 10) / 10; });
@@ -242,7 +259,7 @@ const FORMS = {
     if (!row.nickname) row.nickname = (slug ? TRUCKS[slug].name : row.custom_model).slice(0, 60);
     if (id) await q(sb.from('user_trucks').update(row).eq('id', id));
     else await q(sb.from('user_trucks').insert(Object.assign(row, {owner_id: uid()})));
-    closeDlg(); toast(id ? 'Saved' : 'Truck added. Now add a few photos.'); await loadMine();
+    closeDlg(); toast(id ? 'Saved' : 'Truck added. Next: four photos.'); await loadMine();
   },
   submission: async (f, d) => {
     const url = val(d, 'url'), file = f.elements.file.files[0];

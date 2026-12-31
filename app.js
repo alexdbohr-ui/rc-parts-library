@@ -46,8 +46,9 @@ const ICONS = {
 };
 
 let sb = null, STATIC = {models: {}, parts: [], ideas: []}, DBITEMS = [];
-let TRUCKS = {}, PARTS = [], IDEAS = [], THUMBS = {};
+let TRUCKS = {}, PARTS = [], IDEAS = [], THUMBS = {}, SUGGEST = [];   // SUGGEST: parts found by the weekly search, waiting for the owner
 const SIGNED = {};
+let PICS = {};   // pictures the owner set by hand, by part id
 const me = {session: null, profile: null, trucks: [], photos: [], filaments: [], subs: [], reqs: [], inbox: null, loaded: false};
 let state = {truck: '24', fit: 'all', cat: 'all', q: '', tab: 'library'};
 let fid = 0;
@@ -87,11 +88,11 @@ function need() {
 /* ---------- catalog and fit ---------- */
 function rebuild() {
   TRUCKS = JSON.parse(JSON.stringify(STATIC.models));
-  PARTS = STATIC.parts.slice(); IDEAS = STATIC.ideas.slice();
+  PARTS = STATIC.parts.slice(); IDEAS = STATIC.ideas.slice(); SUGGEST = [];
   for (const it of DBITEMS) {
     const d = Object.assign({}, it.data, {id: it.id});
     if (it.kind === 'model') TRUCKS[it.id] = Object.assign({common: true}, it.data);
-    else if (it.kind === 'part' && d.title && d.cls && Array.isArray(d.same)) PARTS.push(d);
+    else if (it.kind === 'part' && d.title && d.cls && Array.isArray(d.same)) (d.pending ? SUGGEST : PARTS).push(d);
     else if (it.kind === 'idea' && d.title) IDEAS.push(d);
   }
   for (const t of me.trucks) {
@@ -177,6 +178,10 @@ function drawProfile() {
     if (B.fitClass && TRUCKS[B.fitClass]) rows.push(['Size class', TRUCKS[B.fitClass].name]);
     if (B.wheelbase) rows.push(['Wheelbase', B.wheelbase + ' mm']);
     if (B.tire) rows.push(['Tire', B.tire + ' mm']);
+    if (B.len) rows.push(['Length', B.len + ' mm']);
+    if (B.track) rows.push(['Width over tires', B.track + ' mm']);
+    if (B.height) rows.push(['Height', B.height + ' mm']);
+    if (B.specSrc) rows.push(['Source', B.specSrc]);
   }
   if (M.mine) {
     const ms = M.mine.measurements || {};
@@ -184,24 +189,29 @@ function drawProfile() {
   }
   const measured = B.specs || B.generic;
   $('profName').textContent = M.name;
-  $('profTag').textContent = M.mine ? 'Your truck' : (B.tag || (B.generic ? 'Class profile: published specs, not measured' : 'No profile yet'));
+  $('profTag').textContent = M.mine ? 'Your truck' : (B.tag || (B.generic ? 'Class profile: published specs, not measured' : (B.wheelbase && B.tire ? 'Published sizes, not measured' : 'No profile yet')));
   $('profSpecs').innerHTML = rows.map(r => '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>').join('');
   $('profNote').textContent = B.note || (measured ? '' : 'Nobody has measured this one yet. Add it to your garage with photos and a few measurements, and it becomes the first profile. Until then, fit is judged by size class.');
+  const sn = typeof shapeNote === 'function' ? shapeNote(M) : '';
+  if (sn) $('profNote').textContent = ($('profNote').textContent + ' ' + sn).trim();
 }
-const art = p => { const img = p.shot || (p.url && THUMBS[p.url]) || '';
+const art = p => { const img = p.shot || PICS[p.id] || (p.url && THUMBS[p.url]) || p.img || '';
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[p.cat] || ICONS['Scale accessory']) + '</svg>' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : ''); };
 function tile(p, f) {
-  const sub = [p.src, p.time, p.plates > 1 ? p.plates + ' plates' : ''].filter(Boolean).join(', ');
+  const sub = [p.full ? 'Full body' : '', p.src, p.time, p.plates > 1 ? p.plates + ' plates' : ''].filter(Boolean).join(', ');
   return '<button type="button" class="tile ' + f.s + '" data-act="part-open" data-id="' + esc(p.id) + '"><span class="tile-top">' + art(p) + '<span class="pill ' + f.s + '">' + LABEL[f.s] + '</span></span>' +
     '<span class="tile-t">' + esc(p.title) + '</span><span class="tile-s">' + esc(sub) + '</span></button>';
 }
 function openPart(p) {
   const f = fitFor(p, state.truck), meta = [], url = safeUrl(p.url), sc = (/Scale it to (\d+)%/.exec(f.why) || [])[1] || '';
-  if (p.time) meta.push(p.time);
+  if (p.time) meta.push('Print time ' + p.time + ', as listed');
+  if (p.grams) meta.push('About ' + p.grams + ' g of filament');
   if (p.plates) meta.push(p.plates + (p.plates === 1 ? ' plate' : ' plates'));
   if (p.dims && !sc) meta.push(p.dims.join(' × ') + ' mm');
   if (p.hw) meta.push(p.hw);
   const warn = (p.warn || []).slice();
+  if (p.full) warn.push('A full body. Expect several plates on a 256 mm bed, so check the plate list before you start.');
+  if (p.ams) warn.push('The listed print profile uses more than one color.');
   if (p.plates > 1) warn.push(p.plates + ' plates. Print from Bambu Studio, since Handy may only print the first plate on a P1S.');
   if (p.priceUnknown) warn.push('Price not checked. Cults lists both free and paid files.');
   openDlg('<div class="sheet-top">' + art(p) + '</div><h3 id="dlgTitle">' + esc(p.title) + '</h3>' +
@@ -214,7 +224,8 @@ function openPart(p) {
     '<div class="actions">' + (url ? '<a class="btn primary" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Open on ' + esc(p.src) + '</a>' : '<p class="have">File on hand, no public page</p>') +
     (f.s !== 'no' ? '<button type="button" class="btn" data-act="request" data-id="' + esc(p.id) + '">Request a print</button>' : '') +
     (f.s === 'adj' ? '<button type="button" class="btn" data-act="fit-part" data-scale="' + sc + '">' + (sc ? 'Scale the file to ' + sc + '%' : 'Refit the file') + '</button>' : '') +
-    '<button type="button" class="btn" data-act="close-dlg">Close</button></div>');
+    '<button type="button" class="btn" data-act="close-dlg">Close</button></div>' +
+    (isOwner() ? '<form data-form="set-pic" data-id="' + esc(p.id) + '" class="setpic">' + field('Picture link (owner only)', '<input name="img" type="url" inputmode="url" placeholder="https://" value="' + esc(PICS[p.id] || '') + '">', 'On the listing, press and hold the main photo, copy the image address, and paste it here. Leave it empty to clear.') + '<button class="btn small">Save picture</button></form>' : ''));
 }
 function drawParts() {
   const qs = state.q.trim().toLowerCase();
@@ -258,7 +269,7 @@ function drawShell() {
   $('tabInbox').hidden = !isOwner();
   let n = 0;
   if (me.inbox) n = me.inbox.people.filter(p => p.status === 'pending').length + me.inbox.subs.filter(s => s.status === 'new').length +
-    me.inbox.reqs.filter(r => r.status === 'requested').length + me.inbox.trucks.filter(t => t.profile_status === 'submitted').length;
+    me.inbox.reqs.filter(r => r.status === 'requested').length + me.inbox.trucks.filter(t => t.profile_status === 'submitted').length + SUGGEST.length;
   $('inboxN').textContent = n || '';
   const ban = $('banner'); let msg = CFG.preview ? 'Preview of the new library. Sign-in, garages, file submissions and print requests switch on when the site goes live.' : '';
   if (me.session && me.profile) {
@@ -356,7 +367,8 @@ async function loadShared() {
   if (!sb) return;
   try {
     const [items, thumbs] = await Promise.all([q(sb.from('catalog_items').select('id,kind,data')), q(sb.from('part_thumbs').select('url,image'))]);
-    DBITEMS = items; THUMBS = {};
+    const cfg = items.find(i => i.id === 'cfg-pictures'); PICS = (cfg && cfg.data && cfg.data.pics) || {};
+    DBITEMS = items.filter(i => i.id !== 'cfg-pictures'); THUMBS = {};
     thumbs.forEach(t => { if (t.image) THUMBS[t.url] = t.image; });
   } catch (e) { /* the static catalog still works */ }
 }
@@ -377,11 +389,36 @@ function measList(ms) {
   const rows = MEAS.concat(MEAS2).filter(m => ms && ms[m[0]]);
   return rows.length ? '<dl class="specs">' + rows.map(m => '<dt>' + m[1] + '</dt><dd>' + esc(ms[m[0]]) + ' mm</dd>').join('') + '</dl>' : '';
 }
+const KEY5 = [
+  ['wheelbase', 'Wheelbase', 'Center of the front wheel to the center of the rear wheel.'],
+  ['tire', 'Tire height', 'Across one tire, top to bottom.'],
+  ['width', 'Width over the tires', 'Outside of the left tire to the outside of the right.'],
+  ['post_front', 'Front body posts', 'Center of one front body post to the center of the other.'],
+  ['bumper_post', 'Front bumper mounts', 'Center to center of the two posts or screws the bumper mounts on.']];
+const SHOTS = [
+  ['side', 'Side', 'Whole truck, camera level with the wheels.'],
+  ['front', 'Front', 'Straight on, both front tires showing.'],
+  ['top', 'Top', 'Straight down from above.'],
+  ['chassis', 'Body off', 'Side view of the bare chassis.']];
+const SV = b => '<svg viewBox="0 0 120 70" aria-hidden="true" class="diag">' + b + '</svg>';
+const D_SIDE = '<path d="M14 40V28h30l4-12h26l8 11 24 2v11z" class="bd"/><circle cx="34" cy="46" r="10" class="wh"/><circle cx="88" cy="46" r="10" class="wh"/>';
+const D_FRONT = '<rect x="36" y="14" width="48" height="26" rx="4" class="bd"/><rect x="20" y="34" width="12" height="24" rx="3" class="wh"/><rect x="88" y="34" width="12" height="24" rx="3" class="wh"/><path d="M32 46h56" class="ln"/>';
+const D_TOP = '<rect x="14" y="12" width="92" height="46" rx="8" class="bd"/><path d="M78 14v42M44 14v42" class="ln"/>';
+const D_RULE = '<rect x="14" y="61" width="92" height="6" class="rul"/><path d="M20 61v3M28 61v3M36 61v3M44 61v3M52 61v3M60 61v3M68 61v3M76 61v3M84 61v3M92 61v3M100 61v3" class="ln"/>';
+const dim = (x1, y1, x2, y2) => '<path d="M' + x1 + ' ' + y1 + 'L' + x2 + ' ' + y2 + '" class="dm"/><circle cx="' + x1 + '" cy="' + y1 + '" r="2.2" class="dd"/><circle cx="' + x2 + '" cy="' + y2 + '" r="2.2" class="dd"/>';
+const DIAG = {
+  wheelbase: SV(D_SIDE + dim(34, 64, 88, 64) + '<path d="M34 46v18M88 46v18" class="ln"/>'),
+  tire: SV(D_SIDE + dim(104, 36, 104, 56) + '<path d="M88 36h16M88 56h16" class="ln"/>'),
+  width: SV(D_FRONT + dim(20, 66, 100, 66) + '<path d="M20 58v8M100 58v8" class="ln"/>'),
+  post_front: SV(D_TOP + '<circle cx="88" cy="24" r="3" class="wh"/><circle cx="88" cy="46" r="3" class="wh"/>' + dim(98, 24, 98, 46)),
+  bumper_post: SV('<rect x="98" y="12" width="8" height="46" rx="2" class="wh"/><path d="M70 25h28M70 45h28" class="pst"/><path d="M14 25h56M14 45h56" class="ln"/>' + dim(60, 25, 60, 45))};
+const SHOTART = {
+  side: SV(D_SIDE + D_RULE), front: SV(D_FRONT + D_RULE), top: SV(D_TOP + D_RULE),
+  chassis: SV('<path d="M18 40h84" class="pst"/><path d="M34 40V30M88 40V30" class="ln"/><circle cx="34" cy="46" r="10" class="wh"/><circle cx="88" cy="46" r="10" class="wh"/><rect x="52" y="30" width="20" height="9" rx="2" class="bd"/>' + D_RULE)};
+function mInput(k, ms) { return '<input name="m_' + k + '" type="number" inputmode="decimal" step="0.1" min="0" max="3000" placeholder="mm" value="' + esc(ms[k] ?? '') + '">'; }
 function truckForm(t) {
   const ms = (t && t.measurements) || {}, v = k => esc((t && t[k]) || '');
-  return '<form data-form="truck" class="' + (t ? '' : 'panel') + '"' + (t ? ' data-id="' + t.id + '"' : '') + '>' +
-    '<h3' + (t ? ' id="dlgTitle"' : '') + '>' + (t ? 'Edit truck' : 'Add a truck') + '</h3>' +
-    field('Find your model', '<input type="search" data-mq placeholder="TRX-4M, Slash, SCX24" autocomplete="off">') +
+  const pick = field('Find your model', '<input type="search" data-mq placeholder="TRX-4M, Slash, SCX24" autocomplete="off">') +
     '<div class="mlist" role="listbox" aria-label="Common models" data-mlist></div>' +
     '<input type="hidden" name="model_slug" value="' + v('model_slug') + '">' +
     '<p class="picked" data-picked>' + (t && t.model_slug && TRUCKS[t.model_slug] ? 'Picked: ' + esc(TRUCKS[t.model_slug].name) : '') + '</p>' +
@@ -390,13 +427,20 @@ function truckForm(t) {
       field('Model', '<input name="custom_model" maxlength="80" value="' + v('custom_model') + '">') +
       field('Scale', '<select name="scale">' + [10, 8, 12, 16, 18, 24, 6, 5].map(s => '<option value="' + s + '"' + (t && t.scale === s ? ' selected' : '') + '>1/' + s + '</option>').join('') + '</select>') +
     '</div></details>' +
-    field('Nickname', '<input name="nickname" maxlength="60" placeholder="Red F100" value="' + v('nickname') + '">') +
-    '<fieldset><legend>Measurements in mm</legend><p class="hint">All optional. Add what you can now and the rest later. Calipers beat a tape measure.</p><div class="row">' +
-      MEAS.map(m => field(m[1], '<input name="m_' + m[0] + '" type="number" inputmode="decimal" step="0.1" min="0" max="3000" value="' + esc(ms[m[0]] ?? '') + '">')).join('') + '</div>' +
-      '<details' + (MEAS2.some(m => ms[m[0]]) ? ' open' : '') + '><summary>More measurements, for parts designed in the Workshop</summary><div class="row" style="margin-top:12px">' +
-      MEAS2.map(m => field(m[1], '<input name="m_' + m[0] + '" type="number" inputmode="decimal" step="0.1" min="0" max="3000" value="' + esc(ms[m[0]] ?? '') + '">')).join('') + '</div></details></fieldset>' +
+    field('Nickname (optional)', '<input name="nickname" maxlength="60" placeholder="Red F100" value="' + v('nickname') + '">');
+  if (!t) return '<form data-form="truck" class="panel">' +
+    '<h3>Add a truck</h3><ol class="stepbar"><li aria-current="step">Pick your truck</li><li>Four photos</li><li>Five measurements</li></ol>' + pick +
+    '<div class="actions"><button class="btn primary">Add truck</button></div>' +
+    '<p class="hint">Photos and measurements come next, and you can stop after any step. Picking the model is enough to start checking parts.</p></form>';
+  const rest = MEAS.concat(MEAS2).filter(m => !KEY5.some(k => k[0] === m[0]));
+  return '<form data-form="truck" data-id="' + t.id + '"><h3 id="dlgTitle">' + esc(t.nickname) + '</h3>' +
+    '<fieldset class="key5"><legend>Five measurements that matter most</legend><p class="hint">In millimeters. Calipers beat a tape measure. Skip any you can\'t reach.</p>' +
+      KEY5.map(k => '<label class="keym">' + DIAG[k[0]] + '<span><b>' + k[1] + '</b><small>' + k[2] + '</small></span>' + mInput(k[0], ms) + '</label>').join('') + '</fieldset>' +
+    '<details' + (rest.some(m => ms[m[0]]) ? ' open' : '') + '><summary>More measurements (optional)</summary><p class="hint" style="margin-top:10px">These feed the parts designed in the Workshop.</p><div class="row">' +
+      rest.map(m => field(m[1], mInput(m[0], ms))).join('') + '</div></details>' +
+    '<details><summary>Change the model or name</summary><div style="margin-top:12px;display:flex;flex-direction:column;gap:12px">' + pick + '</div></details>' +
     field('Notes', '<textarea name="notes" maxlength="2000" placeholder="Upgrades, which body, anything unusual">' + v('notes') + '</textarea>') +
-    '<div class="actions"><button class="btn primary">' + (t ? 'Save' : 'Save truck') + '</button>' + (t ? '<button type="button" class="btn" data-act="close-dlg">Cancel</button>' : '') + '</div></form>';
+    '<div class="actions"><button class="btn primary">Save</button><button type="button" class="btn" data-act="close-dlg">Cancel</button></div></form>';
 }
 function fillModels(form, text) {
   const cur = form.elements.model_slug.value, s = (text || '').trim().toLowerCase();
@@ -410,21 +454,36 @@ function fillModels(form, text) {
 function drawGarage() {
   const v = $('view-garage');
   if (!approved()) { v.innerHTML = gate('Your garage', 'Keep every truck you own here, with photos and measurements. Parts get checked against each one, and custom parts can be fitted to it.'); return; }
+  const keys = me.trucks.map(t => 'u:' + t.id).filter(k => TRUCKS[k]);
   v.innerHTML = '<h2>Your garage</h2>' +
+    (keys.length ? '<div class="lineup" id="lineHolder" aria-label="Your trucks side by side, to scale"></div>' +
+      '<div class="linepick">' + me.trucks.map(t => '<button type="button" class="chip" aria-pressed="' + (state.truck === 'u:' + t.id) + '" data-act="use-truck" data-id="u:' + t.id + '">Shop for ' + esc(t.nickname) + '</button>').join('') + '</div>' +
+      '<p class="hint">Drag to turn. Trucks are drawn to scale with each other. ' + (keys.some(k => shapeOf(TRUCKS[k]).typical) ? 'Some use typical sizes until their numbers are on file.' : '') + '</p>' : '') +
     (me.trucks.length ? '<div class="list">' + me.trucks.map(t => {
-      const ph = me.photos.filter(p => p.truck_id === t.id), k = 'u:' + t.id;
+      const ph = me.photos.filter(p => p.truck_id === t.id), k = 'u:' + t.id, ms = t.measurements || {};
+      const got = SHOTS.filter(s => ph.some(p => p.view === s[0])).length, gm = KEY5.filter(m => ms[m[0]]).length;
+      const others = ph.filter(p => !SHOTS.some(s => s[0] === p.view));
       return '<article class="item">' + pill(t.profile_status) + '<h4>' + esc(t.nickname) + '</h4><p class="who">' + esc(modelName(t)) + (t.scale ? ' · 1/' + t.scale : '') + '</p>' +
-        photoStrip(ph, true) + measList(t.measurements) +
+        '<p class="prog"><span class="' + (got === 4 ? 'ok' : '') + '">Photos ' + got + ' of 4</span><span class="' + (gm === 5 ? 'ok' : '') + '">Key measurements ' + gm + ' of 5</span></p>' +
+        '<h5>Four photos</h5><p class="hint">Lay a tape measure or ruler flat against the truck in every shot. That is what lets sizes be read off the photo.</p>' +
+        '<div class="slots">' + SHOTS.map(s => {
+          const p = ph.find(x => x.view === s[0]);
+          return '<label class="slot' + (p ? ' done' : '') + '">' + (p && SIGNED[p.path] ? '<img src="' + esc(SIGNED[p.path]) + '" alt="' + s[1] + ' photo" loading="lazy">' : SHOTART[s[0]]) +
+            '<b>' + s[1] + (p ? ' ✓' : '') + '</b><span>' + (p ? 'Tap to add another' : s[2]) + '</span><input class="vh" type="file" accept="image/*" data-upload="' + t.id + '" data-view="' + s[0] + '"></label>';
+        }).join('') + '</div>' +
+        photoStrip(ph, true) +
+        '<details><summary>Add other photos</summary><div class="row" style="margin-top:10px">' + field('What it shows', '<select data-pview>' + VIEWS.filter(x => !SHOTS.some(s => s[0] === x[0])).map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select>') +
+          field('Photos', '<input type="file" accept="image/*" multiple data-upload="' + t.id + '">') + '</div></details>' +
+        '<h5>Five measurements</h5>' +
+        '<ul class="k5">' + KEY5.map(m => '<li class="' + (ms[m[0]] ? 'ok' : '') + '">' + m[1] + '<b>' + (ms[m[0]] ? esc(ms[m[0]]) + ' mm' : 'not yet') + '</b></li>').join('') + '</ul>' +
         (t.notes ? '<p class="note">' + esc(t.notes) + '</p>' : '') +
         (t.owner_note ? '<p class="note"><b>From the owner:</b> ' + esc(t.owner_note) + '</p>' : '') +
-        '<div class="row">' + field('Add photos of the', '<select data-pview>' + VIEWS.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join('') + '</select>') +
-          field('Photos', '<input type="file" accept="image/*" multiple data-upload="' + t.id + '">') + '</div>' +
-        (ph.length ? '' : '<p class="hint">Best set: side, front, top, and the chassis with the body off. Put a tape measure or ruler in each shot.</p>') +
-        '<div class="actions"><button type="button" class="btn small primary" data-act="use-truck" data-id="' + esc(k) + '">Check parts for it</button>' +
-        '<button type="button" class="btn small" data-act="edit-truck" data-id="' + t.id + '">Edit</button>' +
+        '<div class="actions"><button type="button" class="btn small primary" data-act="edit-truck" data-id="' + t.id + '">' + (gm ? 'Edit measurements' : 'Add measurements') + '</button>' +
+        '<button type="button" class="btn small" data-act="use-truck" data-id="' + esc(k) + '">Shop for this truck</button>' +
         '<button type="button" class="btn small danger" data-act="del-truck" data-id="' + t.id + '">Delete</button></div></article>';
     }).join('') + '</div>' : '<p class="lead">No trucks yet. Pick yours from the list to start.</p>') + truckForm(null);
   fillModels(v.querySelector('form[data-form="truck"]'), '');
+  if (keys.length && typeof lineupShow === 'function') lineupShow(keys);
 }
 async function shrink(file, max) {
   let bmp = null;
@@ -439,7 +498,7 @@ async function shrink(file, max) {
   return await new Promise(res => c.toBlob(b => res(b || file), 'image/jpeg', 0.85));
 }
 async function uploadPhotos(inp) {
-  const tid = inp.dataset.upload, view = inp.closest('.item').querySelector('[data-pview]').value, files = [...inp.files].slice(0, 8);
+  const tid = inp.dataset.upload, view = inp.dataset.view || inp.closest('.item').querySelector('[data-pview]').value, files = [...inp.files].slice(0, 8);
   if (!files.length || !need()) return;
   inp.disabled = true; toast('Uploading ' + files.length + (files.length > 1 ? ' photos…' : ' photo…'));
   try {

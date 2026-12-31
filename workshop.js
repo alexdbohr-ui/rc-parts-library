@@ -20,24 +20,11 @@ function loadWasm() {
 
 /* ---------- trucks in 3D ---------- */
 const ANCHORS = {f100: {rollbar: [-1, 218, 0], grille: [216, 137, 0], roof: [48, 211, 0], bed: [-101, 123, 0], front: [226, 76, 0], half: 168}};
-function buildGeneric(T, o) {   // an estimated shape from wheelbase, tire and track. Returns the group and where parts can go.
-  const g = new T.Group(), WB = o.wheelbase, D = o.tire, TW = D * 0.42, track = o.track || WB * 0.8, hz = track / 2 - TW / 2;
-  const mat = (c, x) => new T.MeshStandardMaterial(Object.assign({color: c, roughness: .7, metalness: .1}, x || {}));
-  const rubber = mat(0x17191d, {roughness: .95}), rim = mat(0xc9ced6, {metalness: .3, roughness: .35}), dark = mat(0x2a2e35), shell = mat(0x6f8fb8, {transparent: true, opacity: .5, roughness: .5});
-  const cyl = (r, len, m, x, y, z) => { const c = new T.Mesh(new T.CylinderGeometry(r, r, len, 32), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); };
-  const box = (l, h, w, m, x, y, z) => { const b = new T.Mesh(new T.BoxGeometry(l, h, w), m); b.position.set(x, y, z || 0); g.add(b); return b; };
-  for (const sx of [1, -1]) { for (const sz of [1, -1]) { cyl(D / 2, TW, rubber, sx * WB / 2, D / 2, sz * hz); cyl(D * 0.27, TW + 1, rim, sx * WB / 2, D / 2, sz * hz); } box(D * 0.16, D * 0.16, hz * 2, dark, sx * WB / 2, D / 2, 0); }
-  const railY = D * 0.68, L = WB + D * 1.1, W = Math.max(track - TW * 1.5, track * 0.55);
-  for (const sz of [1, -1]) box(L * 0.96, D * 0.1, D * 0.07, dark, 0, railY, sz * W * 0.26);
-  const base = D * 0.8, low = D * 0.42, cabL = L * 0.3, cabH = D * 0.48, cabX = L * 0.04;
-  box(L, low, W, shell, 0, base + low / 2); box(cabL, cabH, W * 0.94, shell, cabX, base + low + cabH / 2);
-  const rearX = (cabX - cabL / 2 - L / 2) / 2;
-  return {group: g, anchors: {roof: [cabX, base + low + cabH, 0], bed: [rearX, base + low, 0], grille: [L / 2 + 0.6, base + low * 0.55, 0], front: [L / 2 + 2, railY, 0], rollbar: [cabX - cabL / 2 - D * 0.1, base + low + cabH * 0.9, 0], half: track / 2}};
-}
+function buildGeneric(T, M) { return buildStyled(T, shapeOf(M)); }   // see trucks.js
 function truckKey() {
   const M = TRUCKS[state.truck] || {}, k = M.base || state.truck;
   if (MODELS[k]) return k;
-  return M.wheelbase && M.tire ? 'g:' + M.wheelbase + ':' + M.tire + ':' + (M.track || 0) : '';
+  return 'g:' + shapeOf(M).key;
 }
 function truckBuilder() {   // used by the library's truck view and by the Workshop
   const k = truckKey(), M = TRUCKS[state.truck] || {};
