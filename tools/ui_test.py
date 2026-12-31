@@ -38,7 +38,10 @@ def run():
 
             # ---- library
             pg.goto(BASE + '/'); pg.wait_for_selector('#grid .tile'); pg.wait_for_timeout(700)
-            check('library: 61 tiles signed out', pg.locator('#grid .tile').count() == 61)
+            check('library: 126 tiles signed out', pg.locator('#grid .tile').count() == 126)
+            st = pg.evaluate("() => { const S = PARTS.filter(p => p.cat === 'Stand'), f = id => fitFor(PARTS.find(p => p.id === id), 'f100'); return {n: S.length, fold: f('mw-1349643'), wall: f('mw-1787977'), xm: f('mw-698772').s, ok: S.filter(p => fitFor(p, 'f100').s !== 'no').length}; }")
+            check('stands: 60 or more in the catalog, with F100 notes', st['n'] >= 60 and st['fold']['s'] == 'adj' and '45 mm' in st['fold']['why'] and st['wall']['s'] == 'fit' and st['xm'] == 'no' and st['ok'] >= 30)
+            print('      stands:', st['n'], 'usable on F100:', st['ok'])
             check('library: no sideways scroll', not wide())
             first_tile_y = pg.evaluate('document.querySelector("#grid .tile").getBoundingClientRect().top')
             print('      first part tile starts at y =', round(first_tile_y), 'of 844'); shot('n1-library')
@@ -50,7 +53,8 @@ def run():
             pg.click('#possCats [data-cat="Lights"]'); pg.wait_for_timeout(100)
             check('type chip filters the tiles', 0 < pg.locator('#grid .tile').count() < 10)
             pg.click('#possCats [data-cat="all"]')
-            pg.locator('#grid .tile.adj').first.click(); pg.wait_for_selector('#dlg[open] .fitline')
+            sid = pg.evaluate("() => [...document.querySelectorAll('#grid .tile.adj')].map(t => t.dataset.id).find(id => /Scale it to \\d+%/.test(fitFor(PARTS.find(p => p.id === id), state.truck).why))")
+            pg.click(f'#grid .tile[data-id="{sid}"]'); pg.wait_for_selector('#dlg[open] .fitline')
             check('part sheet opens with fit, license and actions', pg.locator('#dlg .lic').count() == 1 and pg.locator('#dlg [data-act="request"]').count() == 1); shot('n3-part-sheet')
             sc = pg.get_attribute('#dlg [data-act="fit-part"]', 'data-scale'); pg.click('#dlg [data-act="fit-part"]'); pg.wait_for_selector('[data-wsfile]')
             check(f'"Scale the file" on a part opens the refit tool ready at {sc}%', sc and f'Ready to scale to {sc}%' in pg.inner_text('.ws-panel'))
@@ -105,7 +109,7 @@ def run():
             # ---- accounts against the stand-in backend
             pg.goto(BASE + '/'); pg.wait_for_selector('#grid .tile'); pg.click('#acctBtn'); pg.fill('#dlg input[name=email]', 'cory@x.test'); pg.fill('#dlg input[name=password]', 'memberpass1'); pg.click('#dlg button.primary')
             pg.wait_for_function('document.getElementById("acctBtn").textContent === "Cory"'); pg.wait_for_timeout(400)
-            check('member sees 66 tiles', pg.locator('#grid .tile').count() == 66)
+            check('member sees 131 tiles', pg.locator('#grid .tile').count() == 131)
             pg.goto(BASE + '/#garage'); pg.wait_for_selector('form[data-form="truck"]'); pg.fill('[data-mq]', 'trail'); pg.click('[data-mlist] button[data-slug="enduro-trailwalker"]')
             pg.fill('input[name=nickname]', 'Trailwalker')
             check('add-truck step asks for no measurements', pg.locator('#view-garage form[data-form="truck"] input[type=number]').count() == 0 and pg.locator('.stepbar li').count() == 3)
