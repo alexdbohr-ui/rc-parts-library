@@ -1,4 +1,5 @@
 -- RC parts library v1: accounts (invite-only), garage, truck photos, file submissions, print requests, filaments, catalog additions.
+-- STATUS Dec 30: APPLIED to project rc-parts-library (bnldmfvruojybvxczauj).
 create schema if not exists private;
 grant usage on schema private to anon, authenticated;
 
