@@ -1,8 +1,8 @@
 /* 3D preview. Each model is built in millimetres from the truck's profile: x runs front (+) to rear, y is up, z is across. */
-function buildF100(T){
+function buildF100(T, paint){
   const g = new T.Group(), body = new T.Group(); body.name = 'body'; g.add(body); g.userData.body = body; let tgt = g;
   const mat = (c, o) => new T.MeshStandardMaterial(Object.assign({color:c, roughness:.6, metalness:.1}, o || {}));
-  const red = mat(0x7d1f26,{roughness:.35}), dark = mat(0x1d2025), rubber = mat(0x141518,{roughness:.95}),
+  const red = mat(paint != null ? paint : 0x7d1f26,{roughness:.35}), dark = mat(0x1d2025), rubber = mat(0x141518,{roughness:.95}),
         chrome = mat(0xd5dae1,{metalness:.25, roughness:.3}), glass = mat(0x202c38,{roughness:.15}), grey = mat(0x5d626a), lens = mat(0xe9edf2,{roughness:.2});
   const box = (len,h,wid,m,x,y,z) => { const b = new T.Mesh(new T.BoxGeometry(len,h,wid), m); b.position.set(x,y,z||0); tgt.add(b); return b; };
   const tube = (a,b,r,m) => { const A = new T.Vector3(a[0],a[1],a[2]), B = new T.Vector3(b[0],b[1],b[2]), d = B.clone().sub(A);
@@ -94,7 +94,7 @@ function modelShow(){
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) view.spin = false;
       view.ready = true;
     }
-    if (view.key !== truckKey()){ if (view.model) view.scene.remove(view.model); view.model = build(T); view.scene.add(view.model); view.key = truckKey(); view.hasBody = !!view.model.userData.body; const bx = new T.Box3().setFromObject(view.model), sz = bx.getSize(new T.Vector3()); view.span = Math.max(sz.x, sz.z * 1.25, sz.y * 1.6); view.pad.scale.setScalar(view.span / 480); }
+    if (view.key !== truckViewKey()){ if (view.model) view.scene.remove(view.model); view.model = build(T); view.scene.add(view.model); view.key = truckViewKey(); view.hasBody = !!view.model.userData.body; const bx = new T.Box3().setFromObject(view.model), sz = bx.getSize(new T.Vector3()); view.span = Math.max(sz.x, sz.z * 1.25, sz.y * 1.6); view.pad.scale.setScalar(view.span / 480); }
     if (view.model && view.model.userData.body) view.model.userData.body.visible = !state.bodyOff;
     const tg = $('bodyToggle'); if (tg) { tg.hidden = !view.hasBody; tg.textContent = state.bodyOff ? 'Body on' : 'Body off'; tg.setAttribute('aria-pressed', String(!!state.bodyOff)); }
   } catch (e) { wrap.hidden = true; return; }

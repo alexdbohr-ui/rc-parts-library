@@ -249,3 +249,24 @@ h2{font-size:1.7rem;text-transform:none;letter-spacing:.01em;color:var(--ink)}
 .swatch-bg i{background-size:cover;background-position:center}
 .lineacts{padding-top:8px}
 .lineacts .btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+
+/* print time, sorting and saved parts */
+.scroller.tools{align-items:center}
+.scroller select{flex:none;font:inherit;font-weight:500;color:inherit;border:1px solid var(--line);background-color:var(--surface);border-radius:999px;padding:8px 30px 8px 14px;min-height:40px;cursor:pointer;-webkit-appearance:none;appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.scroller select.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.scroller #clearF{border-style:dashed;color:var(--muted)}
+#listSum{margin:2px 0 0}
+.tile-top .tbadge{position:absolute;right:8px;bottom:8px;font-size:.74rem;font-weight:600;font-variant-numeric:tabular-nums;padding:3px 8px;border-radius:999px;background:rgba(20,24,31,.78);color:#fff}
+.tile-top .tsaved{position:absolute;right:8px;top:8px;font-size:.7rem;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--accent);color:var(--accent-ink)}
+.actions .btn[data-act="save-part"][aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+
+/* truck color */
+.bgpick.paint{align-items:center;padding:8px 3px 4px}
+.bgpick .dot{flex:none;width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line);background:var(--dot,var(--surface));cursor:pointer}
+.bgpick .dot[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent)}
+.bgpick .dot.stock{width:auto;border-radius:999px;padding:0 12px;font-size:.82rem;font-weight:600;border-width:1px;border-color:var(--line);box-shadow:none}
+.bgpick .dot.stock[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.bgpick .dot.custom{position:relative;overflow:hidden;background:conic-gradient(#e33,#fc3,#3c6,#3bf,#84f,#e33)}
+.bgpick .dot.custom input{position:absolute;inset:-6px;width:150%;height:150%;opacity:0;cursor:pointer}
+.paint-hint{margin:8px 0 0}

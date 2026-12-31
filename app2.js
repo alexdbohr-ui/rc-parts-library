@@ -141,6 +141,13 @@ async function saveRow(table, btn, keys, extra) {
 }
 
 /* ---------- events ---------- */
+async function setPaint(id, paint) {   // '' puts the stock color back
+  const t = me.trucks.find(x => x.id === id); if (!t || !need()) return;
+  if (paint && !/^#[0-9a-f]{6}$/i.test(paint)) return;
+  const ms = Object.assign({}, t.measurements || {}); if (paint) ms.paint = paint.toLowerCase(); else delete ms.paint;
+  await q(sb.from('user_trucks').update({measurements: ms}).eq('id', id));
+  t.measurements = ms; rebuild(); drawGarage();
+}
 const ACT = {
   account: () => openAccount(),
   auth: b => openAuth(b.dataset.mode),
@@ -148,6 +155,10 @@ const ACT = {
   signout: async () => { closeDlg(); await sb.auth.signOut(); location.hash = '#library'; toast('Signed out'); },
   'poss-cat': b => { state.cat = state.cat === b.dataset.cat ? 'all' : b.dataset.cat; drawParts(); },
   'pick-open': () => { openDlg('<h3 id="dlgTitle">Pick a truck</h3>' + pickerHtml() + '<div class="actions"><button type="button" class="btn" data-act="close-dlg">Close</button></div>'); fillTruckList(''); },
+  'one-color': () => { state.one = !state.one; drawParts(); },
+  'saved-only': () => { state.saved = !state.saved; drawParts(); },
+  'clear-filters': () => { Object.assign(state, {cat: 'all', fit: 'all', q: '', time: 'all', one: false, saved: false, sort: 'fit'}); $('q').value = ''; drawParts(); },
+  'save-part': b => { const on = toggleSaved(b.dataset.id); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Saved. Remove' : 'Save for later'; toast(on ? 'Saved on this device. Find it under Saved.' : 'Removed from Saved.'); drawParts(); },
   'part-open': b => { const p = PARTS.find(x => x.id === b.dataset.id); if (p) openPart(p); },
   'design-idea': b => { const i = IDEAS.find(x => x.id === b.dataset.id); if (i) { wsPick(i.gen, null, i.preset); go('workshop'); } },
   'design-for': () => go('workshop'),
@@ -224,6 +235,7 @@ const ACT = {
   },
   'garage-bg': b => { try { localStorage.setItem('rcpl-garage-bg', b.dataset.bg); } catch (e) {} const h = $('lineHolder'); if (h) { h.dataset.bg = b.dataset.bg; h.style.background = sceneUrl(b.dataset.bg) + ' center / cover no-repeat'; }
     document.querySelectorAll('.bgpick [data-bg]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); },
+  'truck-paint': b => setPaint(b.dataset.id, b.dataset.paint),
   'garage-show': b => { state.garageShow = b.dataset.id || ''; drawGarage(); },
   'garage-body': () => { state.garageBodyOff = !state.garageBodyOff; drawGarage(); },
   'body-toggle': () => { state.bodyOff = !state.bodyOff; view.spin = false; modelShow(); },
@@ -280,6 +292,7 @@ const FORMS = {
   truck: async (f, d) => {
     const id = f.dataset.id || null, slug = val(d, 'model_slug'), ms = {};
     MEAS.concat(MEAS2).forEach(m => { const x = parseFloat(d.get('m_' + m[0])); if (x > 0 && x < 3000) ms[m[0]] = Math.round(x * 10) / 10; });
+    const was = id && me.trucks.find(t => t.id === id); if (was && was.measurements && was.measurements.paint) ms.paint = was.measurements.paint;   // keep the chosen color
     const row = {model_slug: slug, custom_brand: slug ? null : val(d, 'custom_brand'), custom_model: slug ? null : val(d, 'custom_model'),
       scale: slug ? (TRUCKS[slug].scale || null) : (+d.get('scale') || null), nickname: val(d, 'nickname'), notes: val(d, 'notes'), measurements: ms};
     if (!slug && !row.custom_model) throw new Error('Pick your model from the list, or type it under "My truck isn\'t listed".');
@@ -360,6 +373,9 @@ function wire() {
   });
   document.addEventListener('change', e => {
     const t = e.target;
+    if (t.matches('[data-paintpick]')) return setPaint(t.dataset.paintpick, t.value).catch(err => toast(err.message || 'Something went wrong.', true));
+    if (t.id === 'timeSel') { state.time = t.value; return drawParts(); }
+    if (t.id === 'sortSel') { state.sort = t.value; return drawParts(); }
     if (wsInput(t)) return;
     if (t.matches('[data-upload]')) uploadPhotos(t);
     else if (t.matches('[data-prev]')) previewUrl(t);

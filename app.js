@@ -56,7 +56,15 @@ function fitNote(p, t) {   // what members who printed this part found
   return {n: all.length, sameN: same.length, fit: c('fit'), adj: c('adj'), no: c('no')};
 }   // pictures the owner set by hand, by part id
 const me = {session: null, profile: null, trucks: [], photos: [], filaments: [], subs: [], reqs: [], inbox: null, loaded: false};
-let state = {truck: '24', fit: 'all', cat: 'all', q: '', tab: 'library'};
+let state = {truck: '24', fit: 'all', cat: 'all', q: '', tab: 'library', time: 'all', sort: 'fit', one: false, saved: false};
+/* print time as listed, in minutes; null when the listing gave none */
+const mins = p => { const m = /^([\d.]+)\s*(h|min)/.exec(p.time || ''); return m ? (m[2] === 'h' ? Math.round(m[1] * 60) : +m[1]) : null; };
+const TIMES = [['all', 'Any print time'], ['u1', 'Under 1 hour', 0, 60], ['1-4', '1 to 4 hours', 60, 240], ['4-12', '4 to 12 hours', 240, 720], ['o12', 'Over 12 hours', 720, 1e9], ['none', 'No time listed']];
+const inTime = (p, k) => { if (k === 'all') return true; const m = mins(p); if (k === 'none') return m == null; const t = TIMES.find(x => x[0] === k); return !!t && m != null && m >= t[2] && m < t[3]; };
+const hrs = m => m < 60 ? m + ' min' : (m < 600 ? (Math.round(m / 6) / 10) + ' h' : Math.round(m / 60) + ' h');
+/* parts saved for later: kept on this device only */
+let SAVED = new Set(); try { SAVED = new Set(JSON.parse(localStorage.getItem('rcpl-saved') || '[]')); } catch (e) {}
+function toggleSaved(id) { if (SAVED.has(id)) SAVED.delete(id); else SAVED.add(id); try { localStorage.setItem('rcpl-saved', JSON.stringify([...SAVED])); } catch (e) {} return SAVED.has(id); }
 let fid = 0;
 
 const uid = () => me.session && me.session.user.id;
@@ -107,7 +115,8 @@ function rebuild() {
       name: t.nickname, base, mine: t, common: false, profiled: false, generic: false,
       wheelbase: +ms.wheelbase || (B && B.wheelbase) || 0, tire: +ms.tire || (B && B.tire) || 0});
   }
-  if (!TRUCKS[state.truck]) state.truck = '24';
+  if (!TRUCKS[state.truck]) { state.lost = state.lost || state.truck; state.truck = '24'; }
+  else if (state.lost && TRUCKS[state.lost]) { state.truck = state.lost; state.lost = null; }
 }
 function fitFor(p, t) {
   const M = TRUCKS[t] || {}, self = M.base || t, B = TRUCKS[self] || M, cls = B.fitClass || self;
@@ -215,8 +224,9 @@ const art = p => { const img = p.shot || PICS[p.id] || (p.url && THUMBS[p.url]) 
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[p.cat] || ICONS['Scale accessory']) + '</svg>' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : ''); };
 function tile(p, f) {
   const fn = fitNote(p, state.truck);
-  const sub = [fn.fit ? 'Confirmed on this model' : (fn.n ? 'Printed by ' + fn.n : ''), p.full ? (f.why && /Scale it to (\d+)%/.test(f.why) ? 'Full body, print at ' + RegExp.$1 + '%' : (f.wbMatch ? 'Full body, wheelbase matches' : 'Full body')) : '', p.src, p.time, p.plates > 1 ? p.plates + ' plates' : ''].filter(Boolean).join(', ');
-  return '<button type="button" class="tile ' + f.s + '" data-act="part-open" data-id="' + esc(p.id) + '"><span class="tile-top">' + art(p) + '<span class="pill ' + f.s + '">' + LABEL[f.s] + '</span></span>' +
+  const sub = [fn.fit ? 'Confirmed on this model' : (fn.n ? 'Printed by ' + fn.n : ''), p.full ? (f.why && /Scale it to (\d+)%/.test(f.why) ? 'Full body, print at ' + RegExp.$1 + '%' : (f.wbMatch ? 'Full body, wheelbase matches' : 'Full body')) : '', p.src, p.grams ? p.grams + ' g' : '', p.plates > 1 ? p.plates + ' plates' : ''].filter(Boolean).join(', ');
+  return '<button type="button" class="tile ' + f.s + '" data-act="part-open" data-id="' + esc(p.id) + '"><span class="tile-top">' + art(p) + '<span class="pill ' + f.s + '">' + LABEL[f.s] + '</span>' +
+    (SAVED.has(p.id) ? '<span class="tsaved" title="Saved">Saved</span>' : '') + (p.time ? '<span class="tbadge">' + esc(p.time) + '</span>' : '') + '</span>' +
     '<span class="tile-t">' + esc(p.title) + '</span><span class="tile-s">' + esc(sub) + '</span></button>';
 }
 function openPart(p) {
@@ -242,6 +252,7 @@ function openPart(p) {
     '<p class="src' + (p.checked ? ' ok' : '') + '">' + (p.own ? 'Size measured from the file' : (p.checked ? 'Details read on the source page' : 'From a search listing. Open the page to confirm.')) + '</p>' +
     '<div class="actions">' + (url ? '<a class="btn primary" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Open on ' + esc(p.src) + '</a>' : '<p class="have">File on hand, no public page</p>') +
     (f.s !== 'no' ? '<button type="button" class="btn" data-act="request" data-id="' + esc(p.id) + '">Request a print</button>' : '') +
+    '<button type="button" class="btn" data-act="save-part" data-id="' + esc(p.id) + '" aria-pressed="' + SAVED.has(p.id) + '">' + (SAVED.has(p.id) ? 'Saved. Remove' : 'Save for later') + '</button>' +
     (approved() ? '<button type="button" class="btn" data-act="printed" data-id="' + esc(p.id) + '">I printed this</button>' : '') +
     (p.full && f.s !== 'no' ? '<button type="button" class="btn" data-act="ws-adapter">Design a mount adapter</button>' : '') +
     (f.s === 'adj' ? '<button type="button" class="btn" data-act="fit-part" data-scale="' + sc + '">' + (sc ? 'Scale the file to ' + sc + '%' : 'Refit the file') + '</button>' : '') +
@@ -251,15 +262,39 @@ function openPart(p) {
 function drawParts() {
   const qs = state.q.trim().toLowerCase();
   const every = PARTS.map(p => ({p, f: fitFor(p, state.truck)}));
-  const all = every.filter(x => state.cat === 'all' || x.p.cat === state.cat)
-    .filter(x => !qs || (x.p.title + ' ' + x.p.by + ' ' + x.p.src + ' ' + x.p.cat + ' ' + x.p.madeFor).toLowerCase().includes(qs));
+  const base = every.filter(x => state.cat === 'all' || x.p.cat === state.cat)
+    .filter(x => !qs || (x.p.title + ' ' + x.p.by + ' ' + x.p.src + ' ' + x.p.cat + ' ' + x.p.madeFor).toLowerCase().includes(qs))
+    .filter(x => !state.one || !x.p.ams).filter(x => !state.saved || SAVED.has(x.p.id));
+  const all = base.filter(x => inTime(x.p, state.time));
   const n = {all: all.length, fit: 0, adj: 0, no: 0};
   all.forEach(x => n[x.f.s]++);
   for (const k in n) $('n-' + k).textContent = n[k];
-  const shown = all.filter(x => state.fit === 'all' || x.f.s === state.fit)
-    .sort((a, b) => ORDER[a.f.s] - ORDER[b.f.s] || Number(!!b.p.checked) - Number(!!a.p.checked));
+  const byFit = (a, b) => ORDER[a.f.s] - ORDER[b.f.s] || Number(!!b.p.checked) - Number(!!a.p.checked);
+  const dead = x => x.f.s === 'no' ? 1 : 0, last = v => v == null ? 1e9 : v;   // parts that will not fit, and parts with no figure, go to the end
+  const SORTS = {fit: byFit,
+    quick: (a, b) => dead(a) - dead(b) || last(mins(a.p)) - last(mins(b.p)) || byFit(a, b),
+    light: (a, b) => dead(a) - dead(b) || last(a.p.grams || null) - last(b.p.grams || null) || byFit(a, b),
+    new: (a, b) => dead(a) - dead(b) || String(b.p.added || '').localeCompare(String(a.p.added || '')) || byFit(a, b)};
+  const shown = all.filter(x => state.fit === 'all' || x.f.s === state.fit).sort(SORTS[state.sort] || byFit);
   $('grid').innerHTML = shown.length ? shown.map(x => tile(x.p, x.f)).join('')
-    : '<p class="empty">No parts match. Clear the search or pick another filter.</p>';
+    : '<p class="empty">' + (state.saved && !SAVED.size ? 'Nothing saved yet. Open a part and choose Save for later.' : 'No parts match. Clear the search or pick another filter.') + '</p>';
+  const ts = $('timeSel');
+  if (ts) {
+    ts.innerHTML = TIMES.map(t => '<option value="' + t[0] + '">' + t[1] + (t[0] === 'all' ? '' : ' (' + base.filter(x => inTime(x.p, t[0])).length + ')') + '</option>').join('');
+    ts.value = state.time; ts.classList.toggle('on', state.time !== 'all');
+    $('sortSel').value = state.sort; $('sortSel').classList.toggle('on', state.sort !== 'fit');
+    $('oneColor').setAttribute('aria-pressed', String(state.one)); $('savedOnly').setAttribute('aria-pressed', String(state.saved));
+    $('n-saved').textContent = PARTS.filter(p => SAVED.has(p.id)).length;
+    $('clearF').hidden = !(state.cat !== 'all' || state.fit !== 'all' || qs || state.time !== 'all' || state.one || state.saved || state.sort !== 'fit');
+    const sum = $('listSum'), narrowed = state.saved || state.time !== 'all';
+    sum.hidden = !(narrowed && shown.length);
+    if (!sum.hidden) {
+      const tm = shown.map(x => mins(x.p)), have = tm.filter(m => m != null), g = shown.reduce((a, x) => a + (x.p.grams || 0), 0), noG = shown.filter(x => !x.p.grams).length;
+      sum.textContent = shown.length + (state.saved ? ' saved' : '') + (shown.length === 1 ? ' part' : ' parts') +
+        (have.length ? ': about ' + hrs(have.reduce((a, m) => a + m, 0)) + ' of printing' + (g ? ' and ' + (g >= 1000 ? (Math.round(g / 10) / 100) + ' kg' : g + ' g') + ' of filament' : '') + ' in total, as listed.' : '.') +
+        (have.length && have.length < shown.length ? ' ' + (shown.length - have.length) + ' with no time listed.' : '') + (g && noG ? ' ' + noG + ' with no filament weight listed.' : '');
+    }
+  }
   document.querySelectorAll('#fitFilter button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.fit === state.fit)));
   // What's possible for this truck, ignoring the filters: a count, and one chip per part type.
   const M = TRUCKS[state.truck], self = M.base || state.truck, B = TRUCKS[self] || M;
@@ -277,7 +312,7 @@ function drawParts() {
 function draw() { drawProfile(); drawStrip(); drawParts(); if (typeof modelShow === 'function') modelShow(); }
 function pickTruck(k) {
   if (!TRUCKS[k]) return;
-  state.truck = k; WS.params = {};
+  state.truck = k; state.lost = null; WS.params = {};
   try { localStorage.setItem('rcpl-truck', k); } catch (e) {}
   if (state.tab === 'workshop') drawWorkshop(); else draw();
 }
@@ -414,6 +449,7 @@ function measList(ms) {
   const rows = MEAS.concat(MEAS2).filter(m => ms && ms[m[0]]);
   return rows.length ? '<dl class="specs">' + rows.map(m => '<dt>' + m[1] + '</dt><dd>' + esc(ms[m[0]]) + ' mm</dd>').join('') + '</dl>' : '';
 }
+const TRUCK_COLORS = [['#c0392b', 'Red'], ['#e67e22', 'Orange'], ['#f1c40f', 'Yellow'], ['#2e8b57', 'Green'], ['#1f8a8a', 'Teal'], ['#1f5fd0', 'Blue'], ['#1b2a4a', 'Navy'], ['#7d3c98', 'Purple'], ['#e84393', 'Pink'], ['#f2f2f2', 'White'], ['#9aa0a8', 'Silver'], ['#1d2025', 'Black']];
 const BACKDROPS = [['shop', 'Workshop'], ['desert', 'Desert'], ['trail', 'Forest trail'], ['rocks', 'Rock garden'], ['track', 'Race track'], ['snow', 'Snow'], ['sunset', 'Sunset beach'], ['night', 'Night']];
 function garageBg() { let b = ''; try { b = localStorage.getItem('rcpl-garage-bg') || ''; } catch (e) {} return BACKDROPS.some(x => x[0] === b) ? b : 'shop'; }
 const KEY5 = [
@@ -490,6 +526,12 @@ function drawGarage() {
         me.trucks.map(t => '<button type="button" class="chip" aria-pressed="' + (showKey === 'u:' + t.id) + '" data-act="garage-show" data-id="u:' + t.id + '">' + esc(t.nickname) + '</button>').join('') + '</div>' +
       '<div class="actions lineacts">' + (showKey ? '<button type="button" class="btn small primary" data-act="use-truck" data-id="' + esc(showKey) + '">Shop for ' + esc(TRUCKS[showKey].name) + '</button>' : '') +
         '<button type="button" class="btn small" data-act="garage-body" aria-pressed="' + !!state.garageBodyOff + '">' + (state.garageBodyOff ? 'Body on' : 'Body off') + '</button></div>' +
+      (() => { if (!showKey) return '<p class="hint paint-hint">Pick one truck above to change its color.</p>';
+        const t = TRUCKS[showKey].mine, cur = ((t.measurements || {}).paint || '').toLowerCase();
+        return '<div class="bgpick paint" role="group" aria-label="Body color for ' + esc(t.nickname) + '"><span>Color</span>' +
+          '<button type="button" class="dot stock" data-act="truck-paint" data-id="' + t.id + '" data-paint="" aria-pressed="' + !cur + '" title="Stock color">Stock</button>' +
+          TRUCK_COLORS.map(c => '<button type="button" class="dot" data-act="truck-paint" data-id="' + t.id + '" data-paint="' + c[0] + '" aria-pressed="' + (cur === c[0]) + '" aria-label="' + c[1] + '" title="' + c[1] + '" style="--dot:' + c[0] + '"></button>').join('') +
+          '<label class="dot custom" title="Any color"><span class="vh">Any color</span><input type="color" data-paintpick="' + t.id + '" value="' + (/^#[0-9a-f]{6}$/.test(cur) ? cur : '#c0392b') + '" aria-label="Pick any color"></label></div>'; })() +
       '<div class="bgpick" role="group" aria-label="Garage backdrop"><span>Backdrop</span>' + BACKDROPS.map(b => '<button type="button" class="swatch-bg" data-bg="' + b[0] + '" data-act="garage-bg" aria-pressed="' + (garageBg() === b[0]) + '" title="' + b[1] + '"><i></i>' + b[1] + '</button>').join('') + '</div>' +
       '<p class="hint">Drag to turn. ' + (showKey ? '' : 'Trucks are drawn to scale with each other. ') + (keys.some(k => shapeOf(TRUCKS[k]).typical) ? 'Some use typical sizes until their numbers are on file.' : '') + '</p>' : '') +
     (me.trucks.length ? '<div class="list">' + me.trucks.map(t => {

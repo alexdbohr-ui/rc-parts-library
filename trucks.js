@@ -37,6 +37,7 @@ const PROFILE = {
             body: [[-.45, .1], [-.4, .4], [-.1, .5], [-.02, 1], [.12, 1], [.3, .45], [.5, .2], [.5, .1]],
             glass: [[0, .6], [.005, .92], [.11, .92], [.24, .55]]}
 };
+const paintOf = M => { const p = M && M.mine && M.mine.measurements && M.mine.measurements.paint; return /^#[0-9a-f]{6}$/i.test(p || '') ? parseInt(p.slice(1), 16) : null; };
 const PAINT = [0xb8442f, 0x2f6fb0, 0x4d7c4a, 0xd28a1e, 0x5b5f6b, 0x8b3f8f, 0x1f8a8a, 0xc9c2b2];
 
 /* Looks for specific models, drawn after looking at product photos for the body type and colors. No photo is copied:
@@ -62,7 +63,7 @@ function shapeOf(M) {   // every number the drawing needs, and whether they are 
   let hash = 0; for (const ch of String(B.name || M.name || style)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
   const o = {style, look, typical: !own, wheelbase, tire: tire || Math.round(t.tire * r), crawler: B.group !== 'basher',
     track: num(ms.width, B.track) || Math.round(t.track * r), len: num(B.len) || Math.round(t.len * r), height: num(B.height) || Math.round(t.height * r),
-    color: typeof B.color === 'number' ? B.color : (look && look.color != null ? look.color : PAINT[hash % PAINT.length])};
+    color: paintOf(M) != null ? paintOf(M) : (typeof B.color === 'number' ? B.color : (look && look.color != null ? look.color : PAINT[hash % PAINT.length]))};
   o.bodyW = num(ms.body_w, B.dims && B.dims.body_w) || Math.round(o.track * P.bodyK);
   if (+ms.body_len > 0) o.bodyLen = +ms.body_len;
   o.key = [style, slug && look ? slug : '', o.wheelbase, o.tire, o.track, o.len, o.height, o.bodyW, o.bodyLen || 0, o.color].join(':');
@@ -189,12 +190,12 @@ function lineupShow(keys) {
       if (!LINE.resize) { LINE.resize = true; addEventListener('resize', () => lineFrame()); }
     }
     const off = !!state.garageBodyOff, solo = keys.length === 1;
-    const key = keys.map(k => k + '=' + (typeof MODELS !== 'undefined' && MODELS[TRUCKS[k].base || k] ? 'm' : shapeOf(TRUCKS[k]).key)).join('|') + '#' + (solo ? 'solo' : state.truck);
+    const key = keys.map(k => k + '=' + (typeof MODELS !== 'undefined' && MODELS[TRUCKS[k].base || k] ? 'm' + paintOf(TRUCKS[k]) : shapeOf(TRUCKS[k]).key)).join('|') + '#' + (solo ? 'solo' : state.truck);
     if (key !== LINE.key) {
       while (LINE.row.children.length) LINE.row.remove(LINE.row.children[0]);
       let z = 0, maxLen = 0, maxH = 0; const gap = 60; LINE.bodies = [];
       keys.forEach(k => {
-        const M = TRUCKS[k], mk = M.base || k, g = (typeof MODELS !== 'undefined' && MODELS[mk]) ? MODELS[mk](T) : buildStyled(T, shapeOf(M)).group;
+        const M = TRUCKS[k], mk = M.base || k, g = (typeof MODELS !== 'undefined' && MODELS[mk]) ? MODELS[mk](T, paintOf(M)) : buildStyled(T, shapeOf(M)).group;
         const bx = new T.Box3().setFromObject(g), sz = bx.getSize(new T.Vector3());
         g.position.set(0, 0, z + sz.z / 2 - (bx.min.z + sz.z / 2));
         const sh = new T.Mesh(new T.CircleGeometry(1, 40), new T.MeshBasicMaterial({color: 0x000000, transparent: true, opacity: .22, depthWrite: false})); sh.rotation.x = -Math.PI / 2; sh.scale.set(sz.x * 0.56, sz.z * 0.56, 1); sh.position.set((bx.min.x + bx.max.x) / 2, 0.4, z + sz.z / 2); LINE.row.add(sh);

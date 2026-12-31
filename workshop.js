@@ -26,10 +26,11 @@ function truckKey() {
   if (MODELS[k]) return k;
   return 'g:' + shapeOf(M).key;
 }
+function truckViewKey() { return truckKey() + '#' + paintOf(TRUCKS[state.truck]); }   // the drawing changes with the truck or its paint
 function truckBuilder() {   // used by the library's truck view and by the Workshop
   const k = truckKey(), M = TRUCKS[state.truck] || {};
   if (!k) return null;
-  return MODELS[k] ? MODELS[k] : T => buildGeneric(T, M).group;
+  return MODELS[k] ? T => MODELS[k](T, paintOf(M)) : T => buildGeneric(T, M).group;
 }
 function truckDims() {   // numbers on file for the picked truck, for filling in a design
   const M = TRUCKS[state.truck] || {}, B = TRUCKS[M.base] || M, d = Object.assign({}, B.dims || {});
@@ -97,12 +98,12 @@ function show(mesh, opt) {   // mesh: {verts, tris} in print coordinates, sittin
   const size = opt.size, onTruck = WS.view === 'truck';
   let basis = BASIS.flat, pos = [0, 0, 0], note = '';
   // the truck
-  const key = onTruck ? truckKey() : '';
-  if (key !== s.key) {
+  const key = onTruck ? truckKey() : '', tint = paintOf(TRUCKS[state.truck]), pkey = key ? key + '#' + tint : '';
+  if (pkey !== s.key) {
     while (s.truck.children.length) s.truck.remove(s.truck.children[0]);
     s.anchors = null;
-    if (key) { if (MODELS[key]) { s.truck.add(MODELS[key](T)); s.anchors = ANCHORS[key] || null; } else { const g = buildGeneric(T, TRUCKS[state.truck]); s.truck.add(g.group); s.anchors = g.anchors; } }
-    s.key = key;
+    if (key) { if (MODELS[key]) { s.truck.add(MODELS[key](T, tint)); s.anchors = ANCHORS[key] || null; } else { const g = buildGeneric(T, TRUCKS[state.truck]); s.truck.add(g.group); s.anchors = g.anchors; } }
+    s.key = pkey;
   }
   s.bed.visible = !(onTruck && key); s.truck.visible = !!(onTruck && key);
   if (onTruck && key) {
