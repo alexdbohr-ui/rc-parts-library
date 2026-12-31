@@ -48,7 +48,13 @@ const ICONS = {
 let sb = null, STATIC = {models: {}, parts: [], ideas: []}, DBITEMS = [];
 let TRUCKS = {}, PARTS = [], IDEAS = [], THUMBS = {}, SUGGEST = [];   // SUGGEST: parts found by the weekly search, waiting for the owner
 const SIGNED = {};
-let PICS = {};   // pictures the owner set by hand, by part id
+let PICS = {};
+let FITS = {};   // print reports from members, by part id: [{model_slug, result, scale_pct}]
+function fitNote(p, t) {   // what members who printed this part found
+  const all = FITS[p.id] || [], M = TRUCKS[t] || {}, slug = M.base || t, same = all.filter(r => r.model_slug && r.model_slug === slug);
+  const c = k => same.filter(r => r.result === k).length;
+  return {n: all.length, sameN: same.length, fit: c('fit'), adj: c('adj'), no: c('no')};
+}   // pictures the owner set by hand, by part id
 const me = {session: null, profile: null, trucks: [], photos: [], filaments: [], subs: [], reqs: [], inbox: null, loaded: false};
 let state = {truck: '24', fit: 'all', cat: 'all', q: '', tab: 'library'};
 let fid = 0;
@@ -208,7 +214,8 @@ function drawProfile() {
 const art = p => { const img = p.shot || PICS[p.id] || (p.url && THUMBS[p.url]) || p.img || '';
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[p.cat] || ICONS['Scale accessory']) + '</svg>' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : ''); };
 function tile(p, f) {
-  const sub = [p.full ? (f.why && /Scale it to (\d+)%/.test(f.why) ? 'Full body, print at ' + RegExp.$1 + '%' : (f.wbMatch ? 'Full body, wheelbase matches' : 'Full body')) : '', p.src, p.time, p.plates > 1 ? p.plates + ' plates' : ''].filter(Boolean).join(', ');
+  const fn = fitNote(p, state.truck);
+  const sub = [fn.fit ? 'Confirmed on this model' : (fn.n ? 'Printed by ' + fn.n : ''), p.full ? (f.why && /Scale it to (\d+)%/.test(f.why) ? 'Full body, print at ' + RegExp.$1 + '%' : (f.wbMatch ? 'Full body, wheelbase matches' : 'Full body')) : '', p.src, p.time, p.plates > 1 ? p.plates + ' plates' : ''].filter(Boolean).join(', ');
   return '<button type="button" class="tile ' + f.s + '" data-act="part-open" data-id="' + esc(p.id) + '"><span class="tile-top">' + art(p) + '<span class="pill ' + f.s + '">' + LABEL[f.s] + '</span></span>' +
     '<span class="tile-t">' + esc(p.title) + '</span><span class="tile-s">' + esc(sub) + '</span></button>';
 }
@@ -227,12 +234,15 @@ function openPart(p) {
   openDlg('<div class="sheet-top">' + art(p) + '</div><h3 id="dlgTitle">' + esc(p.title) + '</h3>' +
     '<p class="by">' + esc([p.by, p.src, 'made for ' + p.madeFor].filter(Boolean).join(', ')) + '</p>' +
     '<p class="fitline"><span class="pill ' + f.s + '">' + LABEL[f.s] + '</span>on the ' + esc(TRUCKS[state.truck].name) + '</p><p class="why">' + esc(f.why) + '</p>' +
+    (() => { const n = fitNote(p, state.truck); if (!n.n) return ''; const bits = []; if (n.fit) bits.push(n.fit + ' said it fit'); if (n.adj) bits.push(n.adj + ' needed changes'); if (n.no) bits.push(n.no + ' said it did not fit');
+      return '<p class="printed' + (n.fit ? ' ok' : '') + '">' + (n.sameN ? 'Printed for this model by ' + n.sameN + (n.sameN > 1 ? ' members: ' : ' member: ') + bits.join(', ') + '.' : 'Printed by ' + n.n + (n.n > 1 ? ' members' : ' member') + ' for other trucks. Nobody has reported on this model yet.') + '</p>'; })() +
     (f.s !== 'no' && meta.length ? '<ul class="meta">' + meta.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul>' : '') +
     (f.s !== 'no' && warn.length ? '<ul class="warn">' + warn.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>' : '') +
     '<p class="lic"><b>License</b> ' + (p.lic ? esc(p.lic) : (p.own ? 'unknown. Ask where the file came from before sharing it.' : 'not shown, check the page')) + '</p>' +
     '<p class="src' + (p.checked ? ' ok' : '') + '">' + (p.own ? 'Size measured from the file' : (p.checked ? 'Details read on the source page' : 'From a search listing. Open the page to confirm.')) + '</p>' +
     '<div class="actions">' + (url ? '<a class="btn primary" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Open on ' + esc(p.src) + '</a>' : '<p class="have">File on hand, no public page</p>') +
     (f.s !== 'no' ? '<button type="button" class="btn" data-act="request" data-id="' + esc(p.id) + '">Request a print</button>' : '') +
+    (approved() ? '<button type="button" class="btn" data-act="printed" data-id="' + esc(p.id) + '">I printed this</button>' : '') +
     (p.full && f.s !== 'no' ? '<button type="button" class="btn" data-act="ws-adapter">Design a mount adapter</button>' : '') +
     (f.s === 'adj' ? '<button type="button" class="btn" data-act="fit-part" data-scale="' + sc + '">' + (sc ? 'Scale the file to ' + sc + '%' : 'Refit the file') + '</button>' : '') +
     '<button type="button" class="btn" data-act="close-dlg">Close</button></div>' +
@@ -379,7 +389,9 @@ async function loadMine(quiet) {
 async function loadShared() {
   if (!sb) return;
   try {
-    const [items, thumbs] = await Promise.all([q(sb.from('catalog_items').select('id,kind,data')), q(sb.from('part_thumbs').select('url,image'))]);
+    const [items, thumbs, fits] = await Promise.all([q(sb.from('catalog_items').select('id,kind,data')), q(sb.from('part_thumbs').select('url,image')),
+      q(sb.from('fit_reports').select('part_ref,model_slug,result,scale_pct')).catch(() => [])]);
+    FITS = {}; for (const r of fits || []) (FITS[r.part_ref] = FITS[r.part_ref] || []).push(r);
     const cfg = items.find(i => i.id === 'cfg-pictures'); PICS = (cfg && cfg.data && cfg.data.pics) || {};
     DBITEMS = items.filter(i => i.id !== 'cfg-pictures'); THUMBS = {};
     thumbs.forEach(t => { if (t.image) THUMBS[t.url] = t.image; });

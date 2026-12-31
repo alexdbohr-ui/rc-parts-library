@@ -211,6 +211,17 @@ const ACT = {
   'sug-all': async b => { b.disabled = true; for (const p of SUGGEST.slice()) { const d = Object.assign({}, p); delete d.pending; delete d.id; await q(sb.from('catalog_items').update({data: d}).eq('id', p.id)); }
     await loadShared(); toast('All added to the library'); refresh(); },
   'sug-no': async b => { await q(sb.from('catalog_items').delete().eq('id', b.dataset.id)); await loadShared(); toast('Removed'); refresh(); },
+  printed: b => {
+    const p = PARTS.find(x => x.id === b.dataset.id); if (!p || !need()) return;
+    const cur = (TRUCKS[state.truck] || {}).mine, sc = (/Scale it to (\d+)%/.exec(fitFor(p, state.truck).why) || [])[1] || '';
+    openDlg('<form data-form="fit-report" data-id="' + esc(p.id) + '"><h3 id="dlgTitle">You printed it. How did it fit?</h3><p class="lead">' + esc(p.title) + '</p>' +
+      field('Which truck', '<select name="truck_id" required>' + (me.trucks.length ? me.trucks.map(t => '<option value="' + t.id + '"' + (cur && cur.id === t.id ? ' selected' : '') + '>' + esc(truckLabel(t)) + '</option>').join('') : '<option value="">Add a truck in your garage first</option>') + '</select>') +
+      '<fieldset class="choice"><legend>Result</legend>' + [['fit', 'It fit as printed'], ['adj', 'It fit after changes'], ['no', 'It did not fit']].map((o, i) => '<label><input type="radio" name="result" value="' + o[0] + '"' + (i ? '' : ' required') + '> ' + o[1] + '</label>').join('') + '</fieldset>' +
+      '<div class="row">' + field('Scale you printed at (%)', '<input name="scale_pct" type="number" inputmode="decimal" min="10" max="400" step="1" placeholder="100" value="' + esc(sc) + '">') + field('Photo (optional)', '<input name="photo" type="file" accept="image/*">') + '</div>' +
+      field('What you changed or noticed', '<textarea name="notes" maxlength="1000" placeholder="Drilled new holes 4 mm further apart"></textarea>') +
+      '<div class="actions"><button class="btn primary">Save report</button><button type="button" class="btn" data-act="close-dlg">Cancel</button></div>' +
+      '<p class="hint">Other people see only the part, the truck model, the result and the scale. Your name, notes and photo stay with members.</p></form>');
+  },
   'ws-adapter': b => { closeDlg(); wsPick('adapter'); go('workshop'); window.scrollTo(0, 0); },
   'fetch-thumbs': async b => {
     const todo = PARTS.filter(p => safeUrl(p.url) && !THUMBS[p.url] && !p.img && !PICS[p.id]).slice(0, 80); let got = 0;
@@ -243,6 +254,16 @@ const FORMS = {
     const {error} = await sb.auth.signInWithPassword({email, password});
     closeDlg();
     toast(error ? 'Request sent. Sign in to check on it.' : 'Request sent. You can look around while you wait.');
+  },
+  'fit-report': async (f, d) => {
+    const p = PARTS.find(x => x.id === f.dataset.id), tid = val(d, 'truck_id'), t = me.trucks.find(x => x.id === tid), res = d.get('result');
+    if (!t) throw new Error('Add the truck to your garage first, then report on it.');
+    if (!['fit', 'adj', 'no'].includes(res)) throw new Error('Pick how it fit.');
+    const file = d.get('photo'), sc = parseFloat(d.get('scale_pct')); let path = null;
+    if (file && file.size) { const blob = await shrink(file); path = uid() + '/fit/' + crypto.randomUUID() + '.jpg'; const up = await sb.storage.from('truck-photos').upload(path, blob, {contentType: blob.type || 'image/jpeg'}); if (up.error) throw new Error(up.error.message); }
+    await q(sb.from('fit_reports').insert({reporter_id: uid(), part_ref: p.id, part_title: p.title.slice(0, 160), truck_id: t.id, model_slug: t.model_slug || null, truck_label: truckLabel(t).slice(0, 120),
+      result: res, scale_pct: sc >= 10 && sc <= 400 ? sc : null, notes: val(d, 'notes'), photo_path: path}));
+    await loadShared(); closeDlg(); toast('Thanks. Your result now shows on this part.'); refresh();
   },
   'set-pic': async (f, d) => {
     const img = val(d, 'img'), id = f.dataset.id;

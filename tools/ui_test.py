@@ -121,6 +121,12 @@ def run():
             check('truck saved with a custom-part measurement', DB['user_trucks'][0]['measurements'].get('bumper_post') == 44)
             pg.click('[data-act="use-truck"]'); pg.wait_for_timeout(500)
             check('own truck gets an estimated 3D model from its wheelbase and tire', pg.inner_text('#profName') == 'Trailwalker' and pg.is_visible('#modelWrap')); shot('n12-own-truck')
+            pg.locator('#grid .tile').first.click(); pg.wait_for_selector('#dlg [data-act="printed"]'); pg.click('#dlg [data-act="printed"]'); pg.wait_for_selector('#dlg form[data-form="fit-report"]')
+            pg.check('#dlg input[name=result][value=fit]'); pg.fill('#dlg textarea[name=notes]', 'Went straight on'); shot('n12b-printed'); pg.click('#dlg button.primary'); pg.wait_for_timeout(700)
+            r = DB['fit_reports'][-1] if DB['fit_reports'] else {}
+            check('print report saved against the member truck model', r.get('result') == 'fit' and r.get('model_slug') == 'enduro-trailwalker' and r.get('truck_id'))
+            check('the part card now says it is confirmed on this model', 'Confirmed on this model' in pg.inner_text('#grid .tile >> nth=0'))
+            pg.locator('#grid .tile').first.click(); pg.wait_for_selector('#dlg .printed'); check('the part sheet reports what members found', '1 said it fit' in pg.inner_text('#dlg .printed')); pg.click('#dlg [data-act="close-dlg"]')
             pg.locator('#ideas .card', has_text='Front bumper').locator('[data-act="design-idea"]').click(); pg.wait_for_selector('#wsOut .ws-stats'); pg.wait_for_timeout(500)
             check('bumper template takes the post spacing from the member truck (44)', pg.input_value('#wp-s') == '44' and pg.input_value('#wp-d') == '7.4'); shot('n13-bumper-own')
             pg.click('[data-act="ws-request"]'); pg.wait_for_selector('#dlg form[data-form="design-request"]'); pg.click('#dlg .swatches button >> nth=0'); pg.click('#dlg button.primary'); pg.wait_for_timeout(400)

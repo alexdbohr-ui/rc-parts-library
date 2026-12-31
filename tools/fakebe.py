@@ -19,6 +19,7 @@ DB = {
     {'id': OWNER, 'display_name': 'Owner', 'email': 'owner@x.test', 'status': 'approved', 'is_owner': True, 'note': None, 'created_at': now()},
     {'id': MEMBER, 'display_name': 'Cory', 'email': 'cory@x.test', 'status': 'approved', 'is_owner': False, 'note': 'roommate', 'created_at': now()}],
   'user_trucks': [], 'truck_photos': [], 'submissions': [], 'print_requests': [], 'filaments': [], 'part_thumbs': [],
+  'fit_reports': [],
   'catalog_items': [{'id': p['id'], 'kind': 'part', 'visibility': 'members', 'data': p} for p in json.load(open('/home/claude/tools/member_parts.json'))],
 }
 DEFAULTS = {'user_trucks': {'profile_status': 'submitted', 'owner_note': None, 'measurements': {}}, 'submissions': {'status': 'new', 'review_notes': None},
