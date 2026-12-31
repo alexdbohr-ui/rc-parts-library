@@ -148,10 +148,6 @@ const ACT = {
   signout: async () => { closeDlg(); await sb.auth.signOut(); location.hash = '#library'; toast('Signed out'); },
   'poss-cat': b => { state.cat = state.cat === b.dataset.cat ? 'all' : b.dataset.cat; drawParts(); },
   'pick-open': () => { openDlg('<h3 id="dlgTitle">Pick a truck</h3>' + pickerHtml() + '<div class="actions"><button type="button" class="btn" data-act="close-dlg">Close</button></div>'); fillTruckList(''); },
-  'one-color': () => { state.one = !state.one; drawParts(); },
-  'saved-only': () => { state.saved = !state.saved; drawParts(); },
-  'clear-filters': () => { Object.assign(state, {cat: 'all', fit: 'all', q: '', time: 'all', one: false, saved: false, sort: 'fit'}); $('q').value = ''; drawParts(); },
-  'save-part': b => { const on = toggleSaved(b.dataset.id); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Saved. Remove' : 'Save for later'; toast(on ? 'Saved on this device. Find it under Saved.' : 'Removed from Saved.'); drawParts(); },
   'part-open': b => { const p = PARTS.find(x => x.id === b.dataset.id); if (p) openPart(p); },
   'design-idea': b => { const i = IDEAS.find(x => x.id === b.dataset.id); if (i) { wsPick(i.gen, null, i.preset); go('workshop'); } },
   'design-for': () => go('workshop'),
@@ -364,8 +360,6 @@ function wire() {
   });
   document.addEventListener('change', e => {
     const t = e.target;
-    if (t.id === 'timeSel') { state.time = t.value; return drawParts(); }
-    if (t.id === 'sortSel') { state.sort = t.value; return drawParts(); }
     if (wsInput(t)) return;
     if (t.matches('[data-upload]')) uploadPhotos(t);
     else if (t.matches('[data-prev]')) previewUrl(t);
