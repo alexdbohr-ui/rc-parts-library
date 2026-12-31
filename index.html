@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RC parts library</title>
+<meta name="description" content="Free 3D-printable parts for RC crawlers and bashers, checked against your truck, plus a workshop that designs parts from your measurements.">
+<meta name="theme-color" content="#eceff3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#11161c" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v6H3z"/><path d="M6 15v3M18 15v3M8 9V6h8v3"/></svg>RC parts library</a>
+  <span class="bar-r">
+    <button type="button" class="btn icon" data-act="theme" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/></svg></button>
+    <button type="button" class="btn" id="acctBtn" data-act="account">Sign in</button>
+  </span>
+</header>
+<nav class="tabs" id="tabs" aria-label="Sections">
+  <a href="#library" data-tab="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Library</a>
+  <a href="#workshop" data-tab="workshop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Workshop</a>
+  <a href="#garage" data-tab="garage"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16h20v-4l-3-1-2-4H9l-2 4-5 1z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>Garage</a>
+  <a href="#submit" data-tab="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Submit</a>
+  <a href="#requests" data-tab="requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></svg>Prints</a>
+  <a href="#inbox" data-tab="inbox" id="tabInbox" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l2-8h12l2 8v6H4zM4 13h5l1 2h4l1-2h5"/></svg>Inbox<b id="inboxN"></b></a>
+</nav>
+<p class="banner" id="banner" hidden></p>
+
+<main>
+<div class="view" id="view-library">
+  <section class="truckbar" aria-labelledby="profName">
+    <div class="tb-main">
+      <p class="tb-label">Checking parts for</p>
+      <h1 id="profName"></h1>
+      <span class="tag" id="profTag"></span>
+      <p class="lead" id="possSum"></p>
+      <div class="actions">
+        <button type="button" class="btn primary" data-act="pick-open">Change truck</button>
+        <button type="button" class="btn" data-act="design-for">Design a part for it</button>
+      </div>
+    </div>
+    <div class="model" id="modelWrap" hidden>
+      <canvas id="modelCanvas" role="img" aria-label="Simplified 3D model of the truck, built from its measurements"></canvas>
+    </div>
+    <details class="tb-more">
+      <summary>Measurements and size</summary>
+      <dl class="specs" id="profSpecs"></dl>
+      <p class="pnote" id="profNote"></p>
+      <figure style="margin:14px 0 0">
+        <svg class="strip" id="sizeStrip" role="img" aria-label="Side view of each truck size drawn to the same scale"></svg>
+        <figcaption class="cap" id="stripCap"></figcaption>
+      </figure>
+      <p class="cap">The 3D model is a simplified shape built from the truck's numbers. Drag it sideways to turn it.</p>
+    </details>
+  </section>
+
+  <section class="filters" aria-label="Filter parts">
+    <div class="scroller" id="possCats" role="group" aria-label="Part type"></div>
+    <div class="frow">
+      <div class="seg" id="fitFilter" role="radiogroup" aria-label="Show parts by fit">
+        <button type="button" role="radio" aria-checked="true" data-fit="all">All<b id="n-all"></b></button>
+        <button type="button" role="radio" aria-checked="false" data-fit="fit">Fits<b id="n-fit"></b></button>
+        <button type="button" role="radio" aria-checked="false" data-fit="adj">Needs adjusting<b id="n-adj"></b></button>
+        <button type="button" role="radio" aria-checked="false" data-fit="no">Won't fit<b id="n-no"></b></button>
+      </div>
+      <input id="q" type="search" placeholder="Search parts" aria-label="Search parts" autocomplete="off">
+    </div>
+  </section>
+
+  <section class="grid tiles" id="grid" aria-live="polite"></section>
+
+  <section class="ideas" aria-labelledby="ideas-h" id="ideasWrap" hidden>
+    <h2 id="ideas-h">Parts we can design</h2>
+    <p class="lead">No file needed. The Workshop builds these from your measurements, so they fit the first time.</p>
+    <div class="grid" id="ideas"></div>
+  </section>
+
+  <footer class="notes">
+    <p><b>How fit is decided.</b> A part made for the picked truck or its size class fits, or needs adjusting when it was made for one body. A part for a different truck in the same size class is marked for adjusting or ruled out. A scale accessory from another size is marked for scaling.</p>
+    <p><b>Nothing here is confirmed on a real truck yet.</b> Size classes use published specs. Mounting points such as body post spacing come from a part file made for the truck, or from an owner's calipers.</p>
+    <p><b>Licenses.</b> The license is copied from the source page where one was shown. Check it before editing or sharing a file.</p>
+  </footer>
+</div>
+
+<div class="view" id="view-workshop" hidden></div>
+<div class="view" id="view-garage" hidden></div>
+<div class="view" id="view-submit" hidden></div>
+<div class="view" id="view-requests" hidden></div>
+<div class="view" id="view-inbox" hidden></div>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlgTitle"><div id="dlgBody"></div></dialog>
+<p id="toast" role="status" aria-live="polite"></p>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous" defer></script>
+<script src="config.js" defer></script>
+<script src="gen.js" defer></script>
+<script src="meshio.js" defer></script>
+<script src="model3d.js" defer></script>
+<script src="workshop.js" defer></script>
+<script src="app.js" defer></script>
+<script src="app2.js" defer></script>
+</body>
+</html>
